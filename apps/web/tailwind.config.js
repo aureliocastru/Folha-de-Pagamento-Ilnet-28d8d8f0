@@ -8,24 +8,23 @@ export default {
   theme: {
     extend: {
       colors: {
-        // Acento da casa: o azul da logo da ilnet. Os tons foram tirados do
-        // próprio arquivo — a onda vive em #4E8ACE e o "ilnet" desce de
-        // #3294F0 a #13B2F9. `brand-500` é o tom da identidade; `brand-600` é
-        // o dos botões sólidos, escuro o bastante para texto branco em cima
-        // (contraste 5.0:1, acima do mínimo de 4.5:1).
+        // O azul do app de cobrança (07/12/2026): os dois apps com a mesma
+        // cara. `600` é o dos botões sólidos e `500` o fim do degradê.
         brand: {
-          50: '#EBF5FE',
-          100: '#D5EBFD',
-          200: '#AAD6FB',
-          300: '#74BCF8',
-          400: '#3A9FF3',
-          500: '#1490EE',
-          600: '#0A72C4',
-          700: '#0A5C9E',
-          800: '#0D4C80',
-          900: '#10406B',
-          950: '#0A2847',
+          50: '#EAF0FE',
+          100: '#DBE6FD',
+          200: '#BFD3FB',
+          300: '#9EC1FB',
+          400: '#6A9DF8',
+          500: '#3B82F6',
+          600: '#1D4ED8',
+          700: '#1A45C2',
+          800: '#1638A8',
+          900: '#132F85',
+          950: '#0B1B4A',
         },
+        /** A luz da fibra: detalhe sobre o azul-marinho. */
+        celeste: '#38B6E6',
         // Tinta de livro-caixa: do fundo da página ao texto forte.
         //
         // Os valores moram em variáveis CSS (ver `index.css`) porque a escala
@@ -79,9 +78,10 @@ export default {
         realce: 'rgb(var(--realce) / <alpha-value>)',
       },
       fontFamily: {
+        mono: ['"JetBrains Mono"', 'ui-monospace', 'SFMono-Regular', 'Consolas', 'monospace'],
         display: ['"Space Grotesk"', 'ui-sans-serif', 'system-ui', 'sans-serif'],
         sans: [
-          '"IBM Plex Sans"',
+          '"Instrument Sans"',
           'ui-sans-serif',
           'system-ui',
           '-apple-system',
@@ -90,15 +90,15 @@ export default {
         ],
       },
       boxShadow: {
+        royal: '0 6px 16px -5px rgb(29 78 216 / 0.55)',
         // Sombras em camadas rasas: papel sobre papel, não caixa flutuante.
-        card: '0 1px 2px -1px rgb(10 16 32 / 0.06), 0 4px 16px -8px rgb(10 16 32 / 0.10)',
-        'card-hover':
-          '0 2px 4px -2px rgb(10 16 32 / 0.08), 0 12px 28px -12px rgb(10 16 32 / 0.18)',
+        card: '0 1px 2px rgb(11 27 51 / 0.06)',
+        'card-hover': '0 8px 24px -6px rgb(11 27 51 / 0.14)',
         aba: '0 1px 0 0 rgb(10 16 32 / 0.04)',
       },
       borderRadius: {
-        xl: '0.875rem',
-        '2xl': '1.125rem',
+        xl: '0.625rem',
+        '2xl': '0.75rem',
       },
       keyframes: {
         surgir: {

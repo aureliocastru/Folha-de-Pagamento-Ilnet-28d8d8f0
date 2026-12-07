@@ -11,41 +11,41 @@
 :root {
   color-scheme: light;
 
-  --tinta-50: 240 241 243;
-  --tinta-100: 226 228 231;
-  --tinta-200: 199 202 207;
-  --tinta-300: 124 128 136;
-  --tinta-400: 108 112 120;
-  --tinta-500: 76 80 88;
-  --tinta-600: 50 53 59;
-  --tinta-700: 34 36 41;
-  --tinta-800: 22 24 28;
-  --tinta-900: 13 14 17;
+  --tinta-50: 238 242 249;
+  --tinta-100: 220 227 241;
+  --tinta-200: 196 208 230;
+  --tinta-300: 129 144 176;
+  --tinta-400: 104 119 151;
+  --tinta-500: 87 103 138;
+  --tinta-600: 62 78 112;
+  --tinta-700: 38 54 87;
+  --tinta-800: 18 35 64;
+  --tinta-900: 11 27 51;
 
   --papel: 255 255 255;
-  --barra: 30 31 35;
+  --barra: 12 30 60;
 
   /*
    * O fundo da página, atrás dos cartões. No claro é o mesmo cinza do
    * `tinta-50`; tem variável própria porque no escuro ele sai da escala — ver
    * lá.
    */
-  --fundo: 240 241 243;
+  --fundo: 238 242 249;
 
   /*
    * O cabeçalho: a faixa do título de um cartão e a linha dos nomes das
    * colunas. Um cinza próprio, um degrau abaixo do branco do cartão, como no
    * IXC — é ele que diz onde um bloco começa, e não um véu azul.
    */
-  --cabecalho: 233 234 237;
+  --cabecalho: 247 249 253;
 
   /*
    * A faixa do título de um cartão ou de uma janela, e a caixa de resumo que
    * vai dentro deles (o "Vai sair de", o total do veículo). No claro são os
    * cinzas que já eram; no escuro cada um tem degrau próprio, ver lá.
    */
-  --titulo: 233 234 237;
-  --realce: 240 241 243;
+  --titulo: 247 249 253;
+  --realce: 238 242 249;
 
   /*
    * A faixa da linha par e o realce do ponteiro, na tabela.
@@ -63,9 +63,9 @@
    * Mais marcado que a borda de campo (`tinta-200`): ao lado do IXC, cujo fio
    * fica uns 45 pontos acima da linha, o nosso parecia "muito fraquinho".
    */
-  --faixa: 241 242 245;
-  --linha-hover: 229 231 236;
-  --fio: 176 180 188;
+  --faixa: 244 247 252;
+  --linha-hover: 234 240 254;
+  --fio: 196 208 230;
 
   /*
    * O fundo do campo de digitar, e o dele em foco.
@@ -81,7 +81,7 @@
    * que se distinga dos dois. É a razão de a borda do campo ser mais marcada
    * que a de qualquer outra coisa nesta interface.
    */
-  --campo: 255 255 255;
+  --campo: 253 253 255;
   --campo-foco: 255 255 255;
 
   /*
@@ -90,7 +90,7 @@
    * cartão escuro o violeta original fica em 2,8:1, abaixo do mínimo de 3:1
    * que separa uma barra do fundo. Ver `graficos.tsx`.
    */
-  --serie-1: #1490ee;
+  --serie-1: #1d4ed8;
   --serie-2: #d97706;
   --serie-3: #0e9e91;
   --serie-4: #e11d48;
@@ -103,9 +103,9 @@
    * abaixo de 3:1 sobre papel branco, e escuros somem no fundo escuro. Cada
    * tema usa o tom que se lê nele.
    */
-  --estado-vencido: #e11d48;
-  --estado-hoje: #b45309;
-  --estado-prazo: #047857;
+  --estado-vencido: #c42834;
+  --estado-hoje: #c2610c;
+  --estado-prazo: #0e8a55;
   --estado-sem-data: #64748b;
 }
 
@@ -136,62 +136,49 @@
    * indicador parecia flutuar sem borda no meio da tela. Descendo a página e
    * subindo o cartão, o que se quer ler ganha um degrau de verdade por baixo.
    */
-  --tinta-50: 33 34 37;
-  --tinta-100: 54 56 60;
-  --tinta-200: 74 76 82;
-  --tinta-300: 128 131 138;
-  --tinta-400: 160 163 169;
-  --tinta-500: 196 198 203;
-  --tinta-600: 215 217 221;
-  --tinta-700: 230 231 234;
-  --tinta-800: 241 242 244;
-  --tinta-900: 251 251 252;
+  --tinta-50: 15 30 57;
+  --tinta-100: 33 52 88;
+  --tinta-200: 52 74 117;
+  --tinta-300: 111 130 167;
+  --tinta-400: 143 162 197;
+  --tinta-500: 183 197 224;
+  --tinta-600: 206 217 238;
+  --tinta-700: 223 232 247;
+  --tinta-800: 236 241 252;
+  --tinta-900: 249 251 255;
 
   /*
-   * Cinza-grafite neutro, como o tema escuro do IXC — nada puxando para o
-   * azul. Era tudo azul-marinho (página, cartão, campo e faixa de título), e
-   * as áreas se confundiam umas com as outras. Agora cada área tem o seu
-   * cinza, e o azul fica para o que se clica e o que se marca.
-   *
-   * O que é moldura fica abaixo da página, e o que é conteúdo, acima: barra
-   * lateral, campo e cabeçalho afundam; cartão e linha par sobem. Assim o
-   * nome da coluna e a caixa de busca não disputam com o dado — o que se veio
-   * ler é a parte mais clara da tela.
+   * Azul-marinho do app de cobrança (07/12/2026, os dois apps com a mesma
+   * cara; antes era cinza grafite). Cada área tem o seu degrau: a página mais
+   * funda, o cartão acima dela, o campo rebaixado e o título mais claro.
    */
-  --papel: 43 44 48;
-  --barra: 23 24 26;
+  --papel: 18 34 63;
+  --barra: 12 30 60;
 
-  /*
-   * A página é quase preta, bem abaixo do grafite do `tinta-50`: cinza atrás
-   * de cartão cinza deixava a tela inteira num tom só, e o que se veio ler não
-   * se destacava (16/10/2026). Só o fundo desce — o cartão, o campo e o realce
-   * dentro deles seguem no grafite. Um azul bem escuro foi tentado antes e
-   * "não combinou" com o resto, que é todo cinza neutro.
-   */
-  --fundo: 14 15 17;
-  --cabecalho: 29 30 33;
+  --fundo: 8 18 37;
+  --cabecalho: 13 26 50;
   /* O título sobe acima do cartão, e o resumo fica entre os dois: numa janela
      o título, o resumo, o nome das colunas e o campo têm cada um o seu tom, e
      não quatro escuros quase iguais. */
-  --titulo: 64 66 72;
-  --realce: 53 55 60;
+  --titulo: 29 50 88;
+  --realce: 24 42 76;
 
   /*
    * No escuro a faixa é mais clara que o cartão, não mais escura: abaixo dele
    * ela cairia no fundo da página e a linha par pareceria um buraco. São treze
    * pontos de diferença, como as duas cores de linha do IXC.
    */
-  --faixa: 56 58 63;
-  --linha-hover: 70 72 78;
-  --fio: 94 97 104;
+  --faixa: 25 43 76;
+  --linha-hover: 35 58 100;
+  --fio: 52 74 117;
 
   /*
    * Mais escuro que o cartão **e** que a página — as duas superfícies em que
    * um campo pode cair: ele parece um rebaixo onde se escreve, e se separa do
    * que já está escrito em volta. A borda (`tinta-200`) desenha o contorno.
    */
-  --campo: 25 26 29;
-  --campo-foco: 31 32 36;
+  --campo: 9 20 41;
+  --campo-foco: 12 26 51;
 
   /* Só o violeta muda: os outros quatro passam nos dois fundos. */
   --serie-5: #8b5cf6;
@@ -215,7 +202,12 @@
   }
 
   body {
-    @apply bg-fundo font-sans text-tinta-800 antialiased;
+    @apply bg-fundo font-sans text-tinta-900 antialiased;
+    font-size: 14.5px;
+    line-height: 1.45;
+    /* A trama de pontos do app de cobrança. */
+    background-image: radial-gradient(rgb(11 27 51 / 0.035) 1px, transparent 1px);
+    background-size: 22px 22px;
     /*
      * A folga do entalhe, para o aparelho deitado.
      *
@@ -230,6 +222,10 @@
      */
     padding-left: env(safe-area-inset-left);
     padding-right: env(safe-area-inset-right);
+  }
+
+  .dark body {
+    background-image: radial-gradient(rgb(255 255 255 / 0.03) 1px, transparent 1px);
   }
 
   /* Dinheiro em coluna só é conferível se os dígitos alinharem. */
@@ -328,19 +324,23 @@
    * explicação que o sistema escreve sozinho embaixo do campo.
    */
   .eyebrow {
-    @apply text-[11px] font-semibold uppercase tracking-[0.16em] text-tinta-500;
+    @apply text-[11px] font-bold uppercase tracking-[0.1em] text-tinta-500;
   }
   .titulo-pagina {
-    @apply font-display text-[28px] font-semibold leading-tight tracking-[-0.02em] text-tinta-900;
+    @apply font-display text-[25px] font-bold leading-tight tracking-[-0.015em] text-tinta-900;
   }
   .titulo-bloco {
-    @apply font-display text-sm font-semibold uppercase tracking-[0.12em] text-tinta-700;
+    @apply font-display text-[12.5px] font-semibold uppercase tracking-[0.06em] text-tinta-600;
   }
   .num {
     font-variant-numeric: tabular-nums;
   }
+  /* Número em coluna de tabela na fonte mono, como no app de cobrança. */
+  td.num {
+    @apply font-mono text-[12.5px] tracking-[-0.02em];
+  }
   .valor {
-    @apply font-display font-semibold text-tinta-900;
+    @apply font-mono font-bold tracking-[-0.02em] text-tinta-900;
     font-variant-numeric: tabular-nums;
   }
 
@@ -356,20 +356,14 @@
    * `pagar` move dinheiro, `perigo` desfaz, `neutro`/`sutil` acompanham.
    */
   .btn {
-    @apply inline-flex items-center justify-center gap-2 rounded-xl px-3.5 py-2 text-sm font-semibold transition duration-150 disabled:cursor-not-allowed disabled:opacity-50;
+    @apply inline-flex items-center justify-center gap-2 rounded-xl px-[15px] py-2 text-[13.5px] font-semibold transition-all duration-200 active:scale-[0.98] disabled:!transform-none disabled:cursor-not-allowed disabled:opacity-50;
   }
   .btn-primario {
-    @apply bg-brand-600 text-white shadow-sm hover:bg-brand-700 active:bg-brand-800;
+    @apply bg-gradient-to-br from-brand-600 to-brand-500 text-white shadow-royal hover:-translate-y-px hover:brightness-110 disabled:shadow-none;
   }
-  /* Escuro com texto branco nos dois temas: é o botão que fecha a ação da
-     tela, e ele não deve trocar de peso quando o resto escurece. */
+  /* O botão que fecha a ação da tela: o mesmo azul do principal. */
   .btn-acao {
-    @apply bg-barra text-white shadow-sm hover:bg-barra/90 active:bg-barra;
-  }
-  /* No escuro a barra é quase a cor da página, e o botão sumiria nela: ali ele
-     é azul sólido, como os botões de ação do IXC. */
-  .dark .btn-acao {
-    @apply bg-brand-600 hover:bg-brand-700 active:bg-brand-800;
+    @apply bg-gradient-to-br from-brand-600 to-brand-500 text-white shadow-royal hover:-translate-y-px hover:brightness-110 disabled:shadow-none;
   }
   /*
    * Dinheiro saindo — e, fora do financeiro, o verde de "faz acontecer" numa
@@ -377,7 +371,7 @@
    * botão que o dedo procura na linha, e no celular ele é o alvo.
    */
   .btn-pagar {
-    @apply bg-emerald-600 text-white shadow-sm hover:bg-emerald-700 active:bg-emerald-800;
+    @apply bg-gradient-to-br from-emerald-700 to-emerald-600 text-white shadow-sm hover:-translate-y-px hover:brightness-110;
   }
   /*
    * Apagar, cancelar, estornar. Desenhado sem peso até o mouse chegar: um
@@ -388,7 +382,7 @@
     @apply border border-transparent text-rose-600 hover:border-rose-200 hover:bg-rose-50 dark:text-rose-300 dark:hover:border-rose-500/30 dark:hover:bg-rose-500/10;
   }
   .btn-neutro {
-    @apply border border-tinta-200 bg-papel text-tinta-700 hover:border-tinta-300 hover:bg-tinta-50;
+    @apply border border-tinta-200 bg-papel text-tinta-900 shadow-card hover:-translate-y-px hover:border-tinta-300 hover:shadow-card-hover;
   }
   /*
    * Ferramenta ao lado de um campo: ler o QR, ler o código de barras. Não
@@ -417,7 +411,7 @@
     @apply text-tinta-500 hover:bg-tinta-100 hover:text-tinta-800;
   }
   .btn-p {
-    @apply rounded-lg px-3 py-1.5 text-xs;
+    @apply rounded-lg px-[11px] py-[5px] text-[12.5px];
   }
 
   /*
@@ -441,13 +435,13 @@
    * (os seletores com busca), que cada um tinha a sua.
    */
   .campo {
-    @apply min-h-8 w-full rounded-lg border border-tinta-200 bg-campo px-2.5 py-1 text-[13px] leading-5 text-tinta-900 transition placeholder:text-tinta-400 hover:border-tinta-300 focus:border-brand-500 focus:bg-campo-foco focus:outline-none focus:ring-4 focus:ring-brand-500/25;
+    @apply min-h-9 w-full rounded-xl border border-tinta-200 bg-campo px-3 py-1.5 text-[13.5px] leading-5 text-tinta-900 transition placeholder:text-tinta-400 hover:border-tinta-300 focus:border-brand-600 focus:bg-campo-foco focus:outline-none focus:ring-[3px] focus:ring-brand-600/20 dark:focus:border-brand-400;
   }
   .rotulo {
-    @apply mb-0.5 block text-[11px] font-semibold leading-4 text-tinta-600;
+    @apply mb-1 block text-[12.5px] font-medium leading-4 text-tinta-500;
   }
   .ajuda {
-    @apply mt-0.5 text-[11px] leading-4 text-tinta-400;
+    @apply mt-0.5 text-[11.5px] leading-4 text-tinta-400;
   }
 
   /*
@@ -460,25 +454,25 @@
    */
   .caixa-clara {
     color-scheme: light;
-    --tinta-50: 240 241 243;
-    --tinta-100: 226 228 231;
-    --tinta-200: 199 202 207;
-    --tinta-300: 124 128 136;
-    --tinta-400: 108 112 120;
-    --tinta-500: 76 80 88;
-    --tinta-600: 50 53 59;
-    --tinta-700: 34 36 41;
-    --tinta-800: 22 24 28;
-    --tinta-900: 13 14 17;
+    --tinta-50: 238 242 249;
+    --tinta-100: 220 227 241;
+    --tinta-200: 196 208 230;
+    --tinta-300: 129 144 176;
+    --tinta-400: 104 119 151;
+    --tinta-500: 87 103 138;
+    --tinta-600: 62 78 112;
+    --tinta-700: 38 54 87;
+    --tinta-800: 18 35 64;
+    --tinta-900: 11 27 51;
     --papel: 255 255 255;
-    --campo: 255 255 255;
+    --campo: 253 253 255;
     --campo-foco: 255 255 255;
-    --faixa: 241 242 245;
-    --linha-hover: 229 231 236;
-    --fio: 176 180 188;
-    --cabecalho: 233 234 237;
-    --titulo: 233 234 237;
-    --realce: 240 241 243;
+    --faixa: 244 247 252;
+    --linha-hover: 234 240 254;
+    --fio: 196 208 230;
+    --cabecalho: 247 249 253;
+    --titulo: 247 249 253;
+    --realce: 238 242 249;
     @apply rounded-2xl border border-tinta-200 bg-white text-tinta-800 shadow-lg;
   }
   /* O vermelho claro do escuro some no branco: aqui dentro vale o do claro. */
@@ -518,10 +512,10 @@
   /* Linhas mais próximas cabem mais conta na tela; o que não encolhe é a altura
      do alvo de clique, que continua confortável para o dedo e para o mouse. */
   .th {
-    @apply whitespace-nowrap px-3 py-2 text-left text-[11px] font-semibold uppercase tracking-[0.1em] text-tinta-400;
+    @apply whitespace-nowrap px-3.5 py-2.5 text-left text-[11px] font-bold uppercase tracking-[0.07em] text-tinta-500;
   }
   .td {
-    @apply px-3 py-2 align-middle text-tinta-700;
+    @apply px-3.5 py-2.5 align-middle text-tinta-800;
   }
   /*
    * O fio que separa uma linha da outra é `--fio`, e não `tinta-100` nem

@@ -315,7 +315,9 @@ function ItemDaGaveta({ item, aviso }: { item: ItemMenu; aviso?: AvisoDoMenu }) 
       to={item.to}
       className={({ isActive }) =>
         `relative flex min-h-[52px] items-center gap-3 rounded-xl px-3 text-[15px] font-medium transition ${
-          isActive ? 'bg-white/[0.07] text-white' : 'text-white/70'
+          isActive
+            ? 'bg-gradient-to-br from-brand-600 to-brand-500 text-white shadow-royal'
+            : 'text-[#9FB1D4]'
         }`
       }
     >
@@ -327,7 +329,7 @@ function ItemDaGaveta({ item, aviso }: { item: ItemMenu; aviso?: AvisoDoMenu }) 
             }`}
           />
           <item.icone
-            className={`h-4 w-4 shrink-0 ${isActive ? 'text-brand-400' : 'text-white/40'}`}
+            className={`h-4 w-4 shrink-0 ${isActive ? 'text-white' : 'opacity-80'}`}
           />
           {item.label}
           {aviso && <PontoDeAviso {...aviso} className="ml-auto" />}

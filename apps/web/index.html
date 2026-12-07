@@ -16,7 +16,7 @@
       name="viewport"
       content="width=device-width, initial-scale=1.0, maximum-scale=1, user-scalable=no, viewport-fit=cover"
     />
-    <meta name="theme-color" content="#1E1F23" />
+    <meta name="theme-color" content="#0C1E3C" />
     <link rel="icon" type="image/png" href="/favicon.png" />
 
     <!--
@@ -46,8 +46,8 @@
     <title>ILNET TELECOM</title>
     <link rel="preconnect" href="https://fonts.googleapis.com" />
     <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
-    <!-- Space Grotesk (títulos e números grandes) + IBM Plex Sans (interface e
-         tabelas). Se as fontes não carregarem, a pilha do sistema assume.
+    <!-- Space Grotesk (títulos e números grandes) + Instrument Sans (interface) +
+         JetBrains Mono (dinheiro), as do app de cobrança. Se as fontes não carregarem, a pilha do sistema assume.
 
          Sem travar a primeira pintura: como `stylesheet` comum, a página
          esperava o servidor do Google responder antes de desenhar qualquer
@@ -56,13 +56,13 @@
     <link
       rel="preload"
       as="style"
-      href="https://fonts.googleapis.com/css2?family=IBM+Plex+Sans:wght@400;500;600;700&family=Space+Grotesk:wght@500;600;700&display=swap"
+      href="https://fonts.googleapis.com/css2?family=Instrument+Sans:wght@400;500;600;700&family=Space+Grotesk:wght@500;600;700&family=JetBrains+Mono:wght@500;600;700&display=swap"
       onload="this.onload=null;this.rel='stylesheet'"
     />
     <noscript>
       <link
         rel="stylesheet"
-        href="https://fonts.googleapis.com/css2?family=IBM+Plex+Sans:wght@400;500;600;700&family=Space+Grotesk:wght@500;600;700&display=swap"
+        href="https://fonts.googleapis.com/css2?family=Instrument+Sans:wght@400;500;600;700&family=Space+Grotesk:wght@500;600;700&family=JetBrains+Mono:wght@500;600;700&display=swap"
       />
     </noscript>
     <!--
@@ -83,7 +83,7 @@
             // A barra do navegador no celular nasce com a cor do tema, e não
             // só depois que alguém clica no botão.
             var meta = document.querySelector('meta[name="theme-color"]');
-            if (meta) meta.setAttribute('content', '#0E0F11');
+            if (meta) meta.setAttribute('content', '#081225');
           }
         } catch (e) {
           /* localStorage bloqueado: fica no tema claro, que é o padrão. */

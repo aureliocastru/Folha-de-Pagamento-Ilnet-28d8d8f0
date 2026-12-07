@@ -95,7 +95,7 @@ function LayoutComputador({ modulo }: { modulo: Modulo }) {
 
   return (
     <div className="flex min-h-screen bg-fundo">
-      <aside className="sticky top-0 flex h-screen w-[232px] shrink-0 flex-col border-r border-white/[0.06] bg-barra">
+      <aside className="sticky top-0 flex h-screen w-[232px] shrink-0 flex-col border-r border-celeste/15 bg-gradient-to-b from-barra to-[#0A1830]">
         <div className="px-5 pb-5 pt-6">
           {/* A logo tem fundo transparente e vive bem sobre a tinta escura —
               o azul dela é claro o bastante para se ler aqui. */}
@@ -239,24 +239,17 @@ function ItemDaBarra({ item, aviso }: { item: ItemMenu; aviso?: AvisoDoMenu }) {
     <NavLink
       to={item.to}
       className={({ isActive }) =>
-        `group relative flex items-center gap-2.5 rounded-lg px-2.5 py-[7px] text-[13px] font-medium leading-5 transition-colors duration-150 ${
+        `group relative flex items-center gap-2.5 rounded-xl px-3 py-2 text-[13.5px] font-medium leading-5 transition-all duration-150 ${
           isActive
-            ? 'bg-white/[0.08] text-white'
-            : 'text-white/60 hover:bg-white/[0.04] hover:text-white/90'
+            ? 'bg-gradient-to-br from-brand-600 to-brand-500 text-white shadow-royal'
+            : 'text-[#9FB1D4] hover:translate-x-0.5 hover:bg-white/[0.07] hover:text-white'
         }`
       }
     >
       {({ isActive }) => (
         <>
-          <span
-            className={`absolute left-0 top-1/2 h-4 w-[3px] -translate-y-1/2 rounded-r-full bg-brand-400 transition-all duration-200 ${
-              isActive ? 'opacity-100' : 'scale-y-0 opacity-0'
-            }`}
-          />
           <item.icone
-            className={`h-4 w-4 shrink-0 ${
-              isActive ? 'text-brand-400' : 'text-white/35 group-hover:text-white/60'
-            }`}
+            className={`h-4 w-4 shrink-0 ${isActive ? 'text-white' : 'opacity-80'}`}
           />
           {item.label}
           {aviso && <PontoDeAviso {...aviso} className="ml-auto" />}

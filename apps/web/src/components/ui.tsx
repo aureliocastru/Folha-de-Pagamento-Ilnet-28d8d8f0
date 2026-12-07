@@ -1333,15 +1333,19 @@ export function Indicador({
 }) {
   const conteudo = (
     <>
-      {acento && (
-        <span className="absolute inset-x-0 top-0 h-0.5 bg-gradient-to-r from-brand-500 to-brand-300" />
-      )}
+      {/* A barra no alto de todo cartão de número, como no app de cobrança; no
+          principal da tela ela é mais grossa. */}
+      <span
+        className={`absolute inset-x-0 top-0 bg-gradient-to-r from-brand-600 to-brand-500 ${
+          acento ? 'h-1' : 'h-[3px]'
+        }`}
+      />
       {/* No celular estes cartões vão dois por linha, e o número desce de 25px
           para 20px: em 25px "R$ 128.450,00" partia no meio numa coluna de
           170px, e um valor quebrado em duas linhas não se confere de relance —
           que é a única coisa que um indicador serve para fazer. */}
       <p className="eyebrow">{rotulo}</p>
-      <p className="num mt-1.5 font-display text-[20px] font-semibold leading-none tracking-tight text-tinta-900 md:text-[25px]">
+      <p className="num mt-1.5 font-mono text-[18px] font-bold leading-none tracking-[-0.03em] text-tinta-900 md:text-[22px]">
         {valor}
       </p>
       {detalhe && (
