@@ -376,14 +376,17 @@ function montarServico(
     }),
   };
 
+  const notasFiscais = { noLancamento: jest.fn().mockResolvedValue(undefined) };
+
   const service = new FechamentoCaixaService(
     prisma as never,
     caixa as never,
     config as never,
     despesas as never,
     pagamentos as never,
+    notasFiscais as never,
   );
-  return { service, prisma, caixa, criados, despesas, pagamentos };
+  return { service, prisma, caixa, criados, despesas, pagamentos, notasFiscais };
 }
 
 const saida = (id: number, valor: number) => ({
@@ -850,6 +853,43 @@ describe('a conta de quem levou dinheiro', () => {
     expect(dto.dataPagamento).toBe('2026-08-10');
     expect(dto.dataEmissao).toBe('2026-08-10');
     expect(dto.dataVencimento).toBe('2026-08-10');
+  });
+
+  it('o número da nota vai para o título, e o veículo para a despesa', async () => {
+    const { service, despesas, notasFiscais } = montarServico({ entrega: conta });
+
+    await service.lancarMovimento(
+      'r1',
+      {
+        tipo: 'NOTA',
+        valor: 100,
+        despesa: { ...despesa, numeroNotaFiscal: '1234', veiculoId: 'v1' },
+      },
+      'u1',
+      'Henrico',
+    );
+
+    expect(despesas.lancar.mock.calls[0][0].veiculoId).toBe('v1');
+    // É deste registro que a Contabilidade lê o número ao lado do pagamento.
+    expect(notasFiscais.noLancamento).toHaveBeenCalledWith(
+      [4242],
+      '1234',
+      'Henrico',
+    );
+  });
+
+  it('número da nota que não grava não desfaz o acerto: vira aviso', async () => {
+    const { service, notasFiscais, prisma } = montarServico({ entrega: conta });
+    notasFiscais.noLancamento.mockRejectedValueOnce(new Error('banco fora'));
+
+    const feito = await service.lancarMovimento('r1', {
+      tipo: 'NOTA',
+      valor: 100,
+      despesa: { ...despesa, numeroNotaFiscal: '1234' },
+    });
+
+    expect(feito.despesa?.avisos.join(' ')).toMatch(/número da nota fiscal não foi gravado/);
+    expect(prisma.movimentoDaRua.create).toHaveBeenCalled();
   });
 
   it('sem data na despesa, ela cai no dia do lançamento', async () => {

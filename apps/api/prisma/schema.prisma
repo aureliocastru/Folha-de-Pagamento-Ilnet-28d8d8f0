@@ -2478,6 +2478,10 @@ model FechamentoCaixa {
   /// contar, e aí o calculado é que segue.
   saldoContado Decimal? @map("saldo_contado") @db.Decimal(14, 2)
 
+  /// A sobra ou falta deste fechamento já foi vista e não se avisa mais na
+  /// tela. O calculado e o contado continuam como foram assinados.
+  diferencaDispensada Boolean @default(false) @map("diferenca_dispensada")
+
   /// O maior id de lançamento que o caixa tinha no IXC ao fechar. O que vier
   /// acima dele com data do período já assinado foi lançado depois da
   /// contagem, e entra na gaveta seguinte em vez de sumir.

@@ -1,6 +1,7 @@
 import { BadRequestException, Injectable, Logger } from '@nestjs/common';
 import { Prisma, TipoMovimentoDaRua } from '@prisma/client';
 import { DespesasService } from '../contas-abertas/despesas.service';
+import { NotasFiscaisService } from '../contas-abertas/notas-fiscais.service';
 import { PagamentosService } from '../contas-abertas/pagamentos.service';
 import { ConfigFinanceiraService } from '../financeiro/config-financeira.service';
 import { CaixaService, type LancamentoDoCaixa } from '../ixc/caixa.service';
@@ -28,6 +29,8 @@ export interface DespesaDaPrestacao {
    */
   pagoEm?: string;
   categoriaId?: string | null;
+  numeroNotaFiscal?: string;
+  veiculoId?: string;
   tipoPagamento?: string;
   contaContabil?: number;
 }
@@ -77,6 +80,7 @@ export class FechamentoCaixaService {
     private readonly config: ConfigFinanceiraService,
     private readonly despesas: DespesasService,
     private readonly pagamentos: PagamentosService,
+    private readonly notasFiscais: NotasFiscaisService,
   ) {}
 
   /** Os caixas do IXC, para escolher qual bater. */
@@ -1596,6 +1600,7 @@ export class FechamentoCaixaService {
         dataPagamento: dia,
         observacao: despesa.descricao.trim(),
         categoriaId: despesa.categoriaId ?? null,
+        veiculoId: despesa.veiculoId,
         tipoPagamento: despesa.tipoPagamento,
         contaContabil: despesa.contaContabil,
         contaPagamento: entrega.caixaId,
@@ -1610,6 +1615,23 @@ export class FechamentoCaixaService {
       ...(lancamento.baixa?.avisos ?? []),
       ...(lancamento.avisoCategoria ? [lancamento.avisoCategoria] : []),
     ];
+    // A conta já existe no IXC: o número que não gravar não a desfaz, só avisa.
+    try {
+      await this.notasFiscais.noLancamento(
+        [lancamento.conta.idFnApagarIxc],
+        despesa.numeroNotaFiscal,
+        quem.usuarioNome,
+      );
+    } catch (err) {
+      this.logger.warn(
+        `Número da nota do título ${lancamento.conta.idFnApagarIxc} não ` +
+          `gravado: ${err instanceof Error ? err.message : String(err)}`,
+      );
+      avisos.push(
+        'A conta foi lançada, mas o número da nota fiscal não foi gravado: ' +
+          'anote-o na Contabilidade, na lista dos pagamentos do mês.',
+      );
+    }
     if (!paga) {
       this.logger.warn(
         `Despesa de ${entrega.pessoa} lançada, mas não ficou paga no IXC: ` +
@@ -1960,7 +1982,11 @@ export class FechamentoCaixaService {
 
     const salvo = await this.prisma.fechamentoCaixa.update({
       where: { id },
-      data: { saldoContado: new Prisma.Decimal(arredondar(saldoContado)) },
+      // Contagem nova é diferença nova: o aviso volta a valer.
+      data: {
+        saldoContado: new Prisma.Decimal(arredondar(saldoContado)),
+        diferencaDispensada: false,
+      },
     });
     const diferenca = arredondar(
       Number(salvo.saldoContado) - Number(salvo.saldoFinal),

@@ -114,6 +114,8 @@ import { RevisoesService } from './revisoes.service';
     AbastecimentosService,
     CategoriasService,
     CartoesCreditoService,
+    // O acerto do dinheiro na rua grava o número da nota do título que lança.
+    NotasFiscaisService,
   ],
 })
 export class ContasAbertasModule {}

@@ -177,6 +177,17 @@ export class DespesaDaPrestacaoDto {
   @IsUUID()
   categoriaId?: string | null;
 
+  /** O número da nota fiscal: a Contabilidade o põe ao lado do pagamento. */
+  @IsOptional()
+  @IsString()
+  @MaxLength(60)
+  numeroNotaFiscal?: string;
+
+  /** O veículo (ou implemento) da frota em que o dinheiro foi gasto. */
+  @IsOptional()
+  @IsUUID()
+  veiculoId?: string;
+
   /** Dinheiro, Pix… Vazio = o padrão das Configurações. */
   @IsOptional()
   @IsString()

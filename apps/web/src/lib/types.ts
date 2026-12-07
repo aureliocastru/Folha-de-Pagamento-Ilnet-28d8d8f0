@@ -260,6 +260,9 @@ export interface LancamentoCalculado {
   valor: number;
   contaContabil: number;
   observacao: string;
+  /** Só no salário: a comissão que vai dentro dele, e de quantas vendas. */
+  vendas?: number;
+  comissaoVendas?: number;
 }
 
 /** Situação do adiantamento do dia 25 na competência da prévia. */
@@ -1739,6 +1742,8 @@ export interface FechamentoCaixa {
   saldoFinal: string;
   /** O que se contou na gaveta. Null = fechado sem contar. */
   saldoContado: string | null;
+  /** A sobra ou falta deste período não se avisa mais na tela. */
+  diferencaDispensada: boolean;
   observacao: string | null;
   fechadoPor: string | null;
   createdAt: string;

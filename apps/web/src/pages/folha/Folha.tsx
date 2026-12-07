@@ -1230,6 +1230,11 @@ export function Folha() {
           contaContabil: contaContabilGerada(i),
           observacao: observacaoGerada(i),
           competencia,
+          // Sem isto o "Gasto com vendas" do dashboard não vê a comissão que vai
+          // dentro do salário. Férias não leva comissão.
+          ...(tipoGerado(i) === 'SALARIO'
+            ? { vendas: i.vendas, comissaoVendas: i.comissaoVendas }
+            : {}),
         })),
       };
       return (await api.post<ContaPagar[]>('/contas-pagar', body)).data;

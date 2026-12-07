@@ -7,6 +7,8 @@ import {
 import { useEffect, useMemo, useState, type ReactNode } from 'react';
 import { IconeCalculo, IconeDocumento } from '../../components/icones';
 import { SeletorDeCategoria } from '../../components/SeletorDeCategoria';
+import { SeletorDeVeiculo } from '../../components/SeletorDeVeiculo';
+import { ehCategoriaDeImplementos } from '../../lib/categorias';
 import {
   Aviso,
   Bloco,
@@ -921,7 +923,9 @@ function PeriodoFechado({
   const calculado = Number(f.saldoFinal);
   const contado = f.saldoContado === null ? null : Number(f.saldoContado);
   const diferenca =
-    contado === null ? null : Math.round((contado - calculado) * 100) / 100;
+    contado === null || f.diferencaDispensada
+      ? null
+      : Math.round((contado - calculado) * 100) / 100;
 
   return (
     <li className="py-3">
@@ -2347,10 +2351,13 @@ function AcertarConta({
   /* O motivo da entrega já é a descrição da despesa nove vezes em dez. */
   const [descricao, setDescricao] = useState(conta.motivo ?? '');
   const [categoriaId, setCategoriaId] = useState('');
+  const [numeroNf, setNumeroNf] = useState('');
+  const [veiculoId, setVeiculoId] = useState('');
 
   const ehNota = tipo === 'NOTA';
   const comDespesa = ehNota && lancarDespesa;
   const celular = useCelular();
+  const queryClient = useQueryClient();
 
   /** Escolhidos, soltos ou colados: cada um vira mais uma nota do acerto. */
   async function anexarArquivos(arquivos: File[]) {
@@ -2430,6 +2437,35 @@ function AcertarConta({
     enabled: comDespesa,
   });
 
+  const veiculos = useQuery({
+    queryKey: ['veiculos', 'ativos'],
+    queryFn: async () =>
+      (
+        await api.get<Array<{ id: string; apelido: string; placa: string | null; tipo: string }>>(
+          '/veiculos',
+          { params: { ativos: true } },
+        )
+      ).data,
+    enabled: comDespesa,
+  });
+  // Como na conta a pagar: na categoria de implementos, a lista é a deles.
+  const categoriaDeImplementos = ehCategoriaDeImplementos(categorias.data, categoriaId);
+  const opcoesDoVeiculo = (veiculos.data ?? []).filter(
+    (v) => (v.tipo === 'IMPLEMENTO') === categoriaDeImplementos,
+  );
+
+  /** Trocar a categoria para o outro lado larga o que estava marcado. */
+  function mudarCategoria(novo: string) {
+    setCategoriaId(novo);
+    const marcado = veiculos.data?.find((v) => v.id === veiculoId);
+    if (
+      marcado &&
+      (marcado.tipo === 'IMPLEMENTO') !== ehCategoriaDeImplementos(categorias.data, novo)
+    ) {
+      setVeiculoId('');
+    }
+  }
+
   const lancar = useMutation({
     mutationFn: async () =>
       (
@@ -2449,6 +2485,8 @@ function AcertarConta({
                   descricao: descricao.trim(),
                   pagoEm: data,
                   categoriaId: categoriaId || undefined,
+                  numeroNotaFiscal: numeroNf.trim() || undefined,
+                  veiculoId: veiculoId || undefined,
                 }
               : undefined,
             gastoJaNoIxcEm:
@@ -2467,6 +2505,10 @@ function AcertarConta({
       setFornecedor(null);
       setTermo('');
       setGastoJaNoIxcEm('');
+      // Número e veículo são desta nota: a próxima não pode herdá-los.
+      setNumeroNf('');
+      setVeiculoId('');
+      void queryClient.invalidateQueries({ queryKey: ['veiculos'] });
       setErro(null);
       onLancado(feito.despesa?.avisos ?? []);
     },
@@ -2857,23 +2899,50 @@ function AcertarConta({
                 <p className="ajuda">É o que aparece na conta a pagar do IXC.</p>
               </div>
 
-              {/* A classificação é daqui, não do IXC: é por ela que o dashboard
+              <div>
+                <label className="rotulo" htmlFor="numero-nf-acerto">
+                  Nº da nota fiscal
+                </label>
+                <input
+                  id="numero-nf-acerto"
+                  value={numeroNf}
+                  onChange={(e) => setNumeroNf(e.target.value)}
+                  className="campo num"
+                  maxLength={60}
+                  autoComplete="off"
+                />
+                <p className="ajuda">Vai para a Contabilidade junto do pagamento.</p>
+              </div>
+
+              {/* A categoria é daqui, não do IXC: é por ela que o dashboard
                   separa os gastos, e a nota da rua conta como qualquer outra
                   despesa nessa separação. */}
               <div>
                 <label className="rotulo" htmlFor="categoria-acerto">
-                  Classificação
+                  Categoria
                 </label>
                 <SeletorDeCategoria
                   id="categoria-acerto"
                   categorias={categorias.data}
                   value={categoriaId}
-                  vazio="Sem classificação"
+                  vazio="Sem categoria"
                   carregando={categorias.isLoading}
-                  onChange={setCategoriaId}
+                  onChange={mudarCategoria}
                 />
               </div>
 
+              <div>
+                <label className="rotulo" htmlFor="veiculo-acerto">
+                  {categoriaDeImplementos ? 'Implemento' : 'Veículo da frota'}
+                </label>
+                <SeletorDeVeiculo
+                  id="veiculo-acerto"
+                  value={veiculoId}
+                  onChange={setVeiculoId}
+                  carregando={veiculos.isLoading}
+                  veiculos={opcoesDoVeiculo}
+                />
+              </div>
             </div>
           )}
         </div>
@@ -3181,7 +3250,9 @@ function LinhaDoFechamento({
   const calculado = Number(f.saldoFinal);
   const contado = f.saldoContado === null ? null : Number(f.saldoContado);
   const diferenca =
-    contado === null ? null : Math.round((contado - calculado) * 100) / 100;
+    contado === null || f.diferencaDispensada
+      ? null
+      : Math.round((contado - calculado) * 100) / 100;
 
   return (
     <li className="py-2 text-sm">

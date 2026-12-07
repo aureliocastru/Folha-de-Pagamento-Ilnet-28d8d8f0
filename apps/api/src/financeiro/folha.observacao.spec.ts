@@ -85,12 +85,12 @@ describe('a comissão continua legível na observação', () => {
   });
 
   /** O padrão do teste tem de ser o mesmo que roda no banco. */
-  it('usa o mesmo padrão que a migração', () => {
+  it.each([
+    '20260813120000_comissao_das_folhas_antigas',
+    '20261207120000_comissao_das_folhas_sem_registro',
+  ])('usa o mesmo padrão que a migração %s', (migracao) => {
     const sql = readFileSync(
-      join(
-        __dirname,
-        '../../prisma/migrations/20260813120000_comissao_das_folhas_antigas/migration.sql',
-      ),
+      join(__dirname, `../../prisma/migrations/${migracao}/migration.sql`),
       'utf8',
     );
     expect(sql).toContain(PADRAO.source);
