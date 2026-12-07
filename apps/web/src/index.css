@@ -1284,3 +1284,35 @@
 [data-em-passos] [data-passo-titulo] {
   display: none;
 }
+
+/* A luz que corre pela fibra, como no app de cobrança (tela de módulos). */
+.feixe-de-fibra {
+  position: absolute;
+  left: -25%;
+  width: 150%;
+  height: 2px;
+  background: linear-gradient(90deg, transparent 30%, rgb(56 182 230 / 0.55) 50%, transparent 70%);
+  filter: drop-shadow(0 0 6px rgb(56 182 230 / 0.8));
+  opacity: 0;
+  animation: fibra 9s linear infinite;
+}
+@keyframes fibra {
+  0% {
+    transform: rotate(-14deg) translateX(-45%);
+    opacity: 0;
+  }
+  12%,
+  82% {
+    opacity: 0.8;
+  }
+  100% {
+    transform: rotate(-14deg) translateX(45%);
+    opacity: 0;
+  }
+}
+/* Quem pede menos movimento no aparelho fica sem o feixe. */
+@media (prefers-reduced-motion: reduce) {
+  .feixe-de-fibra {
+    animation: none;
+  }
+}
