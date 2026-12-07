@@ -50,6 +50,7 @@ function montar(existente: Record<string, unknown> | null = null) {
       })),
     },
     classificacaoConta: { upsert: jest.fn(async () => ({})) },
+    notaFiscalDoTitulo: { upsert: jest.fn(async (_p: Record<string, unknown>) => ({})) },
   };
   const produtos = {
     lancarCompra: jest.fn(async (d: typeof PEDIDO) => ({
@@ -183,6 +184,22 @@ describe('a nota de compra do almoxarifado', () => {
     });
     await expect(service.lancar(PEDIDO, { nome: 'Almoxarife' })).rejects.toThrow(/já foi lançada/);
     expect(produtos.lancarCompra).not.toHaveBeenCalled();
+  });
+
+  it('o número da nota vai para o campo de cada parcela', async () => {
+    const { service, prisma } = montar();
+    const nota = await service.lancar(PEDIDO, { nome: 'Almoxarife' });
+
+    await service.confirmar(nota.id, {}, { nome: 'Chefe' });
+
+    // É deste registro que a tela de editar a conta e a Contabilidade leem.
+    expect(prisma.notaFiscalDoTitulo.upsert.mock.calls.map((c) => c[0])).toEqual(
+      [9001, 9002].map((idFnApagar) => ({
+        where: { idFnApagar },
+        create: { idFnApagar, numero: '1234', atualizadoPor: 'Chefe' },
+        update: { numero: '1234', atualizadoPor: 'Chefe' },
+      })),
+    );
   });
 
   it('confirmar cria uma conta por parcela, e a que já virou conta não vira de novo', async () => {

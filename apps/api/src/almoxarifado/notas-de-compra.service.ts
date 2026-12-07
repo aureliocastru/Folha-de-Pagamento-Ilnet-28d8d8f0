@@ -240,6 +240,22 @@ export class NotasDeCompraService {
         where: { id },
         data: { parcelas: parcelas as unknown as Prisma.InputJsonValue },
       });
+      // O campo "Nº da nota fiscal" da conta é o daqui, e não o texto dela: é o
+      // que a tela de editar e a Contabilidade leem. A conta já existe no IXC,
+      // então o número que não gravar não a desfaz.
+      if (conta.idFnApagarIxc) {
+        const idFnApagar = conta.idFnApagarIxc;
+        const numeroDaNota = { numero: nota.numeroNota, atualizadoPor: quem.nome };
+        await this.prisma.notaFiscalDoTitulo
+          .upsert({
+            where: { idFnApagar },
+            create: { idFnApagar, ...numeroDaNota },
+            update: numeroDaNota,
+          })
+          .catch((err: unknown) =>
+            this.logger.warn(`Título ${idFnApagar}: o nº da nota não foi gravado (${motivoDe(err)}).`),
+          );
+      }
       if (opcoes.categoriaId && conta.idFnApagarIxc) {
         await this.prisma.classificacaoConta
           .upsert({
