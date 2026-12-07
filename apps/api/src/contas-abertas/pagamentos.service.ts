@@ -1095,6 +1095,12 @@ export class PagamentosService {
       }
     }
 
+    // Antes de gravar qualquer coisa: sem chave nenhuma, a edição é recusada.
+    const mudouNoIxc = Object.values(doIxc).some((v) => v !== undefined);
+    const paraOIxc = mudouNoIxc
+      ? await this.comAChaveDoCadastro(raw, doIxc)
+      : doIxc;
+
     /*
      * O veículo mora na conta que este app lançou, e não no IXC. Vai antes do
      * título: é a parte que pode ser recusada sem ter mexido em nada lá.
@@ -1112,7 +1118,6 @@ export class PagamentosService {
       }
     }
 
-    const mudouNoIxc = Object.values(doIxc).some((v) => v !== undefined);
     if (!mudouNoIxc) {
       this.logger.log(`Título ${idFnApagar}: veículo alterado, só aqui.`);
       return { idFnApagar, alterado: ['veiculoId'], reaprovada: false };
@@ -1124,8 +1129,8 @@ export class PagamentosService {
      * rádio em branco no IXC — e o banco não paga.
      */
     const tipoChave =
-      normalizarTipoChavePix(doIxc.tipoChavePix) ??
-      (doIxc.chavePix ? inferirTipoChavePix(doIxc.chavePix) : null);
+      normalizarTipoChavePix(paraOIxc.tipoChavePix) ??
+      (paraOIxc.chavePix ? inferirTipoChavePix(paraOIxc.chavePix) : null);
     const mapaTipoChave = tipoChave
       ? await this.contasPagar.mapaDoTipoChavePix(tipoChave)
       : null;
@@ -1150,7 +1155,7 @@ export class PagamentosService {
       await this.ixc.update(
         'fn_apagar',
         idFnApagar,
-        await montarEdicao(raw, doIxc, { tipoChave, mapaTipoChave }),
+        await montarEdicao(raw, paraOIxc, { tipoChave, mapaTipoChave }),
       );
     } finally {
       if (estavaAprovada) {
@@ -1174,6 +1179,39 @@ export class PagamentosService {
     );
 
     return { idFnApagar, alterado, reaprovada: estavaAprovada };
+  }
+
+  /**
+   * Título Pix que iria sem chave leva a do cadastro do fornecedor.
+   *
+   * O IXC não grava Pix com a chave vazia ("Preencha Chave Pix!"), e o `PUT`
+   * manda a linha inteira: a conta sem chave não aceitava edição nenhuma. É a
+   * mesma regra do lançamento — em branco, vale a do cadastro.
+   */
+  private async comAChaveDoCadastro(
+    raw: Record<string, unknown>,
+    mudancas: Omit<EdicaoDoTitulo, 'veiculoId'>,
+  ): Promise<Omit<EdicaoDoTitulo, 'veiculoId'>> {
+    const forma = mudancas.tipoPagamento ?? String(raw.tipo_pagamento ?? '');
+    const chave = (mudancas.chavePix ?? String(raw.chave_pix ?? '')).trim();
+    if (!/pix/i.test(forma) || chave) return mudancas;
+
+    const cadastro = await this.contasPagar.pixDoFornecedor(
+      mudancas.idFornecedor ?? Number(raw.id_fornecedor),
+    );
+    const doCadastro = cadastro.chave?.trim();
+    if (!doCadastro) {
+      throw new BadRequestException(
+        'O IXC não grava conta Pix sem chave, e não achei chave no cadastro ' +
+          'do fornecedor. Escreva a chave ou troque o tipo de pagamento. ' +
+          'Nada foi alterado.',
+      );
+    }
+    return {
+      ...mudancas,
+      chavePix: doCadastro,
+      tipoChavePix: cadastro.tipo ?? undefined,
+    };
   }
 
   /**

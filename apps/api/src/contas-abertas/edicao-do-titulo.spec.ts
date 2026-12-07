@@ -154,6 +154,10 @@ describe('editar conta aprovada', () => {
       semLocal?: boolean;
       /** A conta foi dividida entre veículos: quantas partes ela tem. */
       partesPorVeiculo?: number;
+      /** Colunas do título diferentes das de `ATUAL`. */
+      titulo?: Record<string, string>;
+      /** A chave Pix do cadastro do fornecedor no IXC. */
+      chaveDoCadastro?: string | null;
     } = {},
   ) {
     const passos: string[] = [];
@@ -163,6 +167,7 @@ describe('editar conta aprovada', () => {
         status: 'A',
         valor_aberto: '125.00',
         status_auditoria: opts.auditoria ?? 'A',
+        ...opts.titulo,
       }),
       create: jest.fn(async (_r: string, payload: Record<string, unknown>) => {
         passos.push(`auditoria:${String(payload.status)}`);
@@ -181,6 +186,10 @@ describe('editar conta aprovada', () => {
     const contasPagar = {
       apagarLocalPorTituloIxc: jest.fn(),
       mapaDoTipoChavePix: jest.fn().mockResolvedValue(null),
+      pixDoFornecedor: jest.fn().mockResolvedValue({
+        chave: opts.chaveDoCadastro ?? null,
+        tipo: null,
+      }),
     };
     const parteDaConta = {
       count: jest.fn().mockResolvedValue(opts.partesPorVeiculo ?? 0),
@@ -191,8 +200,70 @@ describe('editar conta aprovada', () => {
       { contaPagar, parteDaConta } as never,
       contasPagar as never,
     );
-    return { service, passos, ixc, contaPagar };
+    return { service, passos, ixc, contaPagar, contasPagar };
   }
+
+  /** O corpo do `PUT` que foi ao IXC. */
+  function enviado(ixc: { update: jest.Mock }): Record<string, unknown> {
+    const [, , corpo] = ixc.update.mock.calls[0] as unknown as [
+      string,
+      number,
+      Record<string, unknown>,
+    ];
+    return corpo;
+  }
+
+  /*
+   * O IXC recusa Pix com a chave vazia ("Preencha Chave Pix!"). Em branco vale
+   * a do cadastro, como no lançamento.
+   */
+  it('conta Pix sem chave é salva com a do cadastro do fornecedor', async () => {
+    const { service, ixc, contasPagar } = montar({
+      titulo: { chave_pix: '' },
+      chaveDoCadastro: 'financeiro@exemplo.com',
+    });
+
+    await service.editar(4242, { valor: 200 });
+
+    expect(contasPagar.pixDoFornecedor).toHaveBeenCalledWith(196);
+    expect(enviado(ixc)).toMatchObject({
+      chave_pix: 'financeiro@exemplo.com',
+      tipo_pix: 'EMAIL',
+      valor: '200.00',
+    });
+  });
+
+  it('chave apagada na tela volta à do cadastro, a do fornecedor novo', async () => {
+    const { service, ixc, contasPagar } = montar({
+      chaveDoCadastro: 'financeiro@exemplo.com',
+    });
+
+    await service.editar(4242, { chavePix: '', idFornecedor: 311 });
+
+    expect(contasPagar.pixDoFornecedor).toHaveBeenCalledWith(311);
+    expect(enviado(ixc).chave_pix).toBe('financeiro@exemplo.com');
+  });
+
+  it('sem chave na tela nem no cadastro, recusa antes de gravar', async () => {
+    const { service, passos, contaPagar } = montar({
+      titulo: { chave_pix: '' },
+    });
+
+    await expect(
+      service.editar(4242, { valor: 200, veiculoId: 'v1' }),
+    ).rejects.toThrow(/não grava conta Pix sem chave/);
+    expect(passos).toEqual([]);
+    expect(contaPagar.updateMany).not.toHaveBeenCalled();
+  });
+
+  it('fora do Pix, a chave em branco não consulta o cadastro', async () => {
+    const { service, ixc, contasPagar } = montar({ titulo: { chave_pix: '' } });
+
+    await service.editar(4242, { tipoPagamento: 'Dinheiro' });
+
+    expect(contasPagar.pixDoFornecedor).not.toHaveBeenCalled();
+    expect(enviado(ixc).chave_pix).toBe('');
+  });
 
   it('reprova, edita e aprova de novo', async () => {
     const { service, passos } = montar();

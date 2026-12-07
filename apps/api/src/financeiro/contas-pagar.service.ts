@@ -1988,6 +1988,21 @@ export class ContasPagarService {
   }
 
   /**
+   * A chave Pix do cadastro de um fornecedor no IXC, e o tipo dela — para o
+   * título que, na edição, iria como Pix sem chave nenhuma.
+   */
+  pixDoFornecedor(
+    idFornecedorIxc: number,
+  ): Promise<{ chave: string | null; tipo: TipoChavePix | null }> {
+    return this.pixDoBeneficiario({
+      funcionarioId: null,
+      diaristaId: null,
+      beneficiarioAvulsoId: null,
+      idFornecedorIxc,
+    });
+  }
+
+  /**
    * Chave PIX do beneficiário e o tipo dela. O tipo vem do cadastro do
    * fornecedor no IXC (aba "Dados bancários"), para a conta a pagar marcar o
    * mesmo que está lá; sem tipo guardado, quem decide é o formato da chave.

@@ -2068,7 +2068,9 @@ export function NovaDespesa({
                         : pixDoCadastro && chavePix.trim() === pixDoCadastro
                           ? 'Chave do cadastro no IXC — trocar aqui vale só para esta conta.'
                           : pixDoCadastro
-                            ? `No cadastro do IXC é ${pixDoCadastro}; esta conta vai com a de cima.`
+                            ? chavePix.trim()
+                              ? `No cadastro do IXC é ${pixDoCadastro}; esta conta vai com a de cima.`
+                              : `Em branco, vai com a chave do cadastro no IXC: ${pixDoCadastro}.`
                             : 'Sem chave PIX no cadastro do IXC: escreva aqui ou cadastre lá.'}
                     </p>
                   </div>
