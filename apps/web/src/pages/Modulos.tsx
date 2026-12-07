@@ -76,7 +76,9 @@ export function Modulos() {
     <div className="relative min-h-screen overflow-hidden bg-gradient-to-b from-barra to-[#081225]">
       {/* O fundo do app de cobrança: um clarão azul no alto, a trama de pontos
           e a luz que corre pela fibra. Tudo enfeite, e nada recebe toque. */}
-      <div aria-hidden className="pointer-events-none absolute inset-0">
+      {/* `overflow-hidden` aqui: o feixe é mais largo que a tela e, sem isto,
+          a página inteira podia ser empurrada para o lado. */}
+      <div aria-hidden className="pointer-events-none absolute inset-0 overflow-hidden">
         <div
           className="absolute inset-0"
           style={{
