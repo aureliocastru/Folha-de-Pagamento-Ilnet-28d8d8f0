@@ -37,6 +37,7 @@ export class JwtStrategy extends PassportStrategy(Strategy) {
         role: true,
         ativo: true,
         modulos: true,
+        podePagar: true,
         // A Minha área: vem do banco a cada pedido, como os módulos.
         minhaArea: true,
         // O perfil também vem do banco a cada pedido: mudar o que um perfil

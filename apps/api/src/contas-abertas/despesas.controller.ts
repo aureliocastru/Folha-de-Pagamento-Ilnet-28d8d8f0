@@ -13,9 +13,11 @@ import {
   Req,
   Res,
   StreamableFile,
+  UseGuards,
 } from '@nestjs/common';
 import { UserRole } from '@prisma/client';
 import type { Request, Response } from 'express';
+import { PodePagarGuard } from '../auth/pode-pagar.guard';
 import { Roles } from '../auth/roles.decorator';
 import { FornecedorService } from '../financeiro/fornecedor.service';
 import { DespesasService } from './despesas.service';
@@ -80,6 +82,7 @@ export class DespesasController {
    * mãos, aprova e dá a baixa na conta do caixa.
    */
   @Post('contas-abertas/:idFnApagar/pagar')
+  @UseGuards(PodePagarGuard)
   @HttpCode(200)
   async pagar(
     @Param('idFnApagar', ParseIntPipe) idFnApagar: number,
@@ -203,6 +206,7 @@ export class DespesasController {
 
   /** Paga várias de uma vez, todas pela mesma forma. */
   @Post('contas-abertas/pagar-lote')
+  @UseGuards(PodePagarGuard)
   @HttpCode(200)
   async pagarLote(@Body() dto: PagarLoteDto, @Req() req: Request) {
     const r = await this.pagamentos.pagarEmLote(

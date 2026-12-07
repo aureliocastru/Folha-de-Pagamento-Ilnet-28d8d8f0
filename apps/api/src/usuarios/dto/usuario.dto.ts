@@ -48,6 +48,11 @@ export class CriarUsuarioDto {
   @IsUUID()
   perfilId?: string;
 
+  /** Pode pagar contas (o administrador sempre pode). */
+  @IsOptional()
+  @IsBoolean()
+  podePagar?: boolean;
+
   /** O colaborador que este login é. Ausente = achar pelo nome. */
   @IsOptional()
   @IsUUID()
@@ -97,6 +102,11 @@ export class AtualizarUsuarioDto {
   @IsOptional()
   @IsUUID()
   perfilId?: string | null;
+
+  /** Pode pagar contas (o administrador sempre pode). */
+  @IsOptional()
+  @IsBoolean()
+  podePagar?: boolean;
 
   /** O colaborador que este login é; `null` volta a achar pelo nome. */
   @IsOptional()

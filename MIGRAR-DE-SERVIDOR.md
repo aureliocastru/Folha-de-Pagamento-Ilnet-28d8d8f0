@@ -97,7 +97,6 @@ contra esta lista:
 | ------------------------------- | ------------------------------------------------------------------ |
 | `DATABASE_URL`                  | **Muda**: aponta para o Postgres novo (passo 5).                   |
 | `JWT_SECRET`                    | **Tem de ser o mesmo.** Veja o aviso abaixo.                       |
-| `SENHAS_CHAVE`                  | O mesmo, se existir no antigo.                                     |
 | `JWT_EXPIRES_IN`                | Igual.                                                             |
 | `API_PORT`                      | `3333`.                                                            |
 | `CORS_ORIGINS`                  | O domínio público (`https://telecom.ilnet.com.br`).                |
@@ -110,12 +109,9 @@ contra esta lista:
 | `ADMIN_EMAIL`, `ADMIN_SENHA`    | Iguais, por completude — não serão usadas (passo 10).              |
 | `IXC_SOMENTE_LEITURA`           | **`1` até a virada** (passo 6), depois vazia.                      |
 
-> **O `JWT_SECRET` não é só do login.** Ele é também a chave da cópia cifrada
-> das senhas que o administrador vê em **Usuários** (`senhaCifrada`, AES-256-GCM
-> — veja `apps/api/src/usuarios/cifra-de-senha.ts`). Entrar no sistema continua
-> funcionando com segredo novo, porque a conferência é pelo hash do bcrypt; mas
-> com outro segredo a tela para de mostrar as senhas guardadas e passa a pedir
-> que se gere uma nova para cada login. Copie o valor exato.
+> **O `JWT_SECRET` assina as entradas.** Com um segredo novo ninguém perde a
+> senha (a conferência é pelo hash do bcrypt), mas quem estiver logado precisa
+> entrar de novo.
 
 Os certificados do ModoBank são blocos longos de base64. Copie-os por inteiro,
 sem quebra de linha no meio. O `RASTREIO_API_HASH` (ou o e-mail e a senha da
@@ -326,8 +322,6 @@ alguns minutos fora; é o único buraco real da virada.
 Cada item prova uma peça diferente:
 
 - [ ] Login com um usuário real → o banco restaurado e o `JWT_SECRET`.
-- [ ] **Usuários** mostra a senha guardada de alguém → o `JWT_SECRET`/`SENHAS_CHAVE`
-      é o mesmo de antes.
 - [ ] Uma tela que lê o IXC (Funcionários, Contas a Pagar) → `IXC_HOST`,
       `IXC_TOKEN` e o IP liberado lá.
 - [ ] Abrir um documento da pasta do RH e um arquivo da contabilidade → as

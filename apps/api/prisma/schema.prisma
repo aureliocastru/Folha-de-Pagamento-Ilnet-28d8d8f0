@@ -53,11 +53,18 @@ model User {
   perfil   PerfilDeAcesso? @relation(fields: [perfilId], references: [id], onDelete: Restrict)
   perfilId String?         @map("perfil_id")
 
-  /// A senha cifrada, para o administrador poder vê-la (pedido do dono, em
-  /// 15/09/2026). Quem entra continua sendo conferido pelo `senhaHash`; esta
-  /// coluna só existe para ser mostrada. Vazia nos logins de antes dela: a
-  /// senha deles não tem como ser recuperada, só trocada.
+  /// Sem uso desde 07/12/2026: era a cópia da senha que o administrador via.
+  /// Foi esvaziada e nada mais a grava.
   senhaCifrada String? @map("senha_cifrada")
+
+  /// Pode pagar contas (pelo banco ou em mãos). Abrir o Contas a Pagar não
+  /// basta; o administrador sempre pode.
+  podePagar Boolean @default(false) @map("pode_pagar")
+
+  /// Mudanças de acesso marcadas na tela e ainda não aplicadas: perfil,
+  /// módulos, o que é da pessoa e pagar contas. Só passam a valer no botão
+  /// Aplicar; os guardas não leem esta coluna. Null = nada pendente.
+  rascunhoDeAcesso Json? @map("rascunho_de_acesso")
 
   /// O colaborador que este login é: é por ele que a tela do colaborador
   /// mostra a pontuação da pessoa e o veículo que está no nome dela.
@@ -105,6 +112,9 @@ model PerfilDeAcesso {
 
   /// { "folha": "mexer", "contas-pagar": "ver" }. Módulo ausente = não abre.
   permissoes Json @default("{}")
+
+  /// Permissões marcadas e ainda não aplicadas (ver `User.rascunhoDeAcesso`).
+  permissoesNovas Json? @map("permissoes_novas")
 
   usuarios User[]
 

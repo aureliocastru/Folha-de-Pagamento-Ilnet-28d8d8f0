@@ -99,11 +99,21 @@ export class UsuariosController {
     return { ok: true };
   }
 
-  /** A senha de um login, para o administrador passar à pessoa. Fica no log. */
+  // --- O que está marcado e ainda não vale ---
+
   @Roles(UserRole.ADMIN)
-  @Get(':id/senha')
-  verSenha(@Param('id') id: string, @Req() req: Request) {
-    return this.usuarios.verSenha(id, nomeDoLogado(req));
+  @Post('acessos/aplicar')
+  @HttpCode(200)
+  aplicarAcessos(@Req() req: Request) {
+    return this.usuarios.aplicarAcessos(nomeDoLogado(req));
+  }
+
+  @Roles(UserRole.ADMIN)
+  @Post('acessos/descartar')
+  @HttpCode(200)
+  async descartarAcessos() {
+    await this.usuarios.descartarAcessos();
+    return { ok: true };
   }
 
   /** Gera, grava e devolve uma senha nova. */

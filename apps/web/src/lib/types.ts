@@ -22,6 +22,8 @@ export interface Usuario {
    * a lista `modulos` deixa de valer. Null = perfil fixo de sempre.
    */
   permissoes?: Record<string, NivelDeAcesso> | null;
+  /** Pode pagar contas; o administrador pode sempre. */
+  podePagar?: boolean;
 }
 
 /** Num módulo, um perfil criado: não abre, só vê, ou mexe. */
@@ -40,12 +42,21 @@ export interface ColaboradorDoLogin {
 /** Login como aparece na tela de gerenciamento (só para ADMIN). */
 export interface UsuarioAdmin extends Usuario {
   ativo: boolean;
-  /** A senha pode ser vista (foi gravada depois de o sistema passar a guardá-las). */
-  senhaVisivel: boolean;
   /** Quem este login é no cadastro. Null = ninguém ligado nem achado. */
   colaborador: ColaboradorDoLogin | null;
+  /** Mudanças de acesso marcadas e ainda não aplicadas. Null = nenhuma. */
+  rascunho?: RascunhoDeAcesso | null;
   createdAt: string;
   updatedAt: string;
+}
+
+/** O que se marcou para um login e só vale no Aplicar: o que difere de hoje. */
+export interface RascunhoDeAcesso {
+  role?: PerfilUsuario;
+  perfilId?: string | null;
+  modulos?: string[];
+  minhaArea?: string[];
+  podePagar?: boolean;
 }
 
 /** Um perfil de acesso montado pelo administrador. */
@@ -54,6 +65,8 @@ export interface PerfilDeAcesso {
   nome: string;
   descricao: string | null;
   permissoes: Record<string, NivelDeAcesso>;
+  /** Permissões marcadas e ainda não aplicadas. Null = nenhuma. */
+  permissoesNovas?: Record<string, NivelDeAcesso> | null;
   /** Quantos logins usam este perfil. */
   usuarios: number;
 }
