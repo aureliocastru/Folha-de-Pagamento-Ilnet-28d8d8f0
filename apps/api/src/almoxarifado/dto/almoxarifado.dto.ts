@@ -333,7 +333,8 @@ export class ItemDaNotaDto {
   @Transform(numero) @IsNumber({ maxDecimalPlaces: 5 }) @Min(0.00001)
   quantidade!: number;
 
-  @Transform(numero) @IsNumber({ maxDecimalPlaces: 2 }) @Min(0)
+  /** Até quatro casas: o drop se compra por fração de centavo (R$ 0,4599). */
+  @Transform(numero) @IsNumber({ maxDecimalPlaces: 4 }) @Min(0)
   valorUnitario!: number;
 }
 

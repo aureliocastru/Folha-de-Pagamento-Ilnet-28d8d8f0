@@ -36,6 +36,14 @@ export function dinheiroDaCompra(n: number): string {
 }
 
 /**
+ * "0,4599" — o preço de **uma unidade** na compra, com até quatro casas, e com
+ * vírgula como o resto do dinheiro dela. Sem casa sobrando sai "376,52".
+ */
+export function unitarioDaCompra(n: number): string {
+  return n.toFixed(4).replace(/0{1,2}$/, '').replace('.', ',');
+}
+
+/**
  * Hoje, "DD/MM/AAAA", no fuso de Brasília — é o formato de data que o IXC
  * aceita na escrita, e é a data do dia de quem está na tela. O servidor roda
  * em UTC: às 22h daqui ele já está no dia seguinte.
@@ -557,7 +565,7 @@ export function montarItemDaEntrada(
   item: ItemDaEntrada,
 ): Record<string, unknown> {
   const quantidade = quantidadeValida(item.quantidade);
-  const unitario = precoValido(item.valorUnitario);
+  const unitario = precoValido(item.valorUnitario, 4);
   return {
     // A linha inteira do exemplo, como na compra (ver `montarEntrada`), e o
     // preenchimento da tributação como no item que a tela do IXC grava (#3403).
@@ -567,7 +575,7 @@ export function montarItemDaEntrada(
     id_unidade: String(idValido(item.unidadeId, 'a unidade')),
     id_almox: String(idValido(item.almoxId, 'o almoxarifado')),
     quantidade: qtdeParaIxc(quantidade),
-    valor_unitario: dinheiroDaCompra(unitario),
+    valor_unitario: unitarioDaCompra(unitario),
     valor_total: dinheiroDaCompra(Math.round(quantidade * unitario * 100) / 100),
     estoque: 'S',
     id_entrada: String(idValido(entradaId, 'a compra')),
@@ -591,12 +599,12 @@ function descricaoValida(descricao: string): string {
   return d;
 }
 
-function precoValido(preco: number): number {
+function precoValido(preco: number, casas = 2): number {
   const n = Number(preco);
   if (!Number.isFinite(n) || n < 0) {
     throw new BadRequestException('O preço precisa ser um número, zero ou mais.');
   }
-  return Math.round(n * 100) / 100;
+  return Math.round(n * 10 ** casas) / 10 ** casas;
 }
 
 function quantidadeValida(quantidade: number): number {

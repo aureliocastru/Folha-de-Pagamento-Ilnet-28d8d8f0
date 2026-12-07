@@ -622,8 +622,12 @@ export class ProdutosService {
       });
     }
 
+    // Cada produto fecha em centavos antes de somar: com preço de quatro casas,
+    // somar primeiro daria um total diferente do dos itens e das parcelas.
     const valorTotal =
-      Math.round(itens.reduce((s, i) => s + i.quantidade * i.valorUnitario, 0) * 100) / 100;
+      Math.round(
+        itens.reduce((s, i) => s + Math.round(i.quantidade * i.valorUnitario * 100) / 100, 0) * 100,
+      ) / 100;
     const compra = {
       tipoDocumentoId: modelo.tipoDocumentoId,
       fornecedorId: dados.fornecedorId,

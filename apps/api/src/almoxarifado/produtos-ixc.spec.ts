@@ -304,6 +304,28 @@ describe('entrada de compra', () => {
     });
   });
 
+  it('o preço da unidade vai com até quatro casas, e o total em centavos', () => {
+    const item = (valorUnitario: number, quantidade: number) =>
+      montarItemDaEntrada(9, {
+        produtoId: 307,
+        unidadeId: 2,
+        unidadeSigla: 'UND',
+        almoxId: 1,
+        filialId: 1,
+        quantidade,
+        valorUnitario,
+        data: '07/12/2026',
+      });
+
+    expect(item(0.4599, 100000)).toMatchObject({
+      valor_unitario: '0,4599',
+      valor_total: '45990,00',
+    });
+    // Sem casa sobrando, sai como sempre saiu.
+    expect(item(0.45, 10).valor_unitario).toBe('0,45');
+    expect(item(45, 1).valor_unitario).toBe('45,00');
+  });
+
   it('o item é uma entrada (tipo E) que conta no estoque (estoque S)', () => {
     expect(
       montarItemDaEntrada(9, {

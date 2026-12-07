@@ -14,7 +14,8 @@ import {
   Vazio,
 } from '../../components/ui';
 import { api, mensagemErro } from '../../lib/api';
-import { formatBRL, formatData } from '../../lib/format';
+import { useCelular } from '../../lib/celular';
+import { formatBRL, formatData, formatPrecoUnitario } from '../../lib/format';
 import {
   dividirEmParcelas,
   hojeIso,
@@ -242,7 +243,7 @@ export function DetalheDaNota({ nota }: { nota: NotaDeCompra }) {
                 <td className="td num text-right">
                   {i.quantidade} {i.unidade}
                 </td>
-                <td className="td num text-right">{formatBRL(i.valorUnitario)}</td>
+                <td className="td num text-right">{formatPrecoUnitario(i.valorUnitario)}</td>
                 <td className="td num text-right">
                   {formatBRL(Math.round(i.quantidade * i.valorUnitario * 100) / 100)}
                 </td>
@@ -372,6 +373,12 @@ interface LinhaDeProduto {
 
 const ALMOX_LEMBRADO = 'almoxarifado.nota.almox';
 
+/** Quantidade × valor, em centavos — como o servidor fecha cada produto. */
+function totalDaLinha(l: LinhaDeProduto): number {
+  const q = lerQuantidade(l.quantidade);
+  return Number.isFinite(q) ? Math.round(q * Number(l.valorUnitario || 0) * 100) / 100 : 0;
+}
+
 function novaLinha(): LinhaDeProduto {
   return {
     chave: `${Date.now()}-${Math.random().toString(36).slice(2, 8)}`,
@@ -393,7 +400,10 @@ function LancarNota({
   const [numeroNota, setNumeroNota] = useState('');
   const [dataEmissao, setDataEmissao] = useState(hojeIso());
   const [almoxId, setAlmoxId] = useState('');
-  const [linhas, setLinhas] = useState<LinhaDeProduto[]>([novaLinha()]);
+  const [linhas, setLinhas] = useState<LinhaDeProduto[]>(() => [novaLinha()]);
+  /** A linha sendo preenchida; as outras ficam só na lista dos itens. */
+  const [aberta, setAberta] = useState(() => linhas[0].chave);
+  const celular = useCelular();
   /** Quantas parcelas: 0 = a nota não gera conta a pagar. */
   const [quantas, setQuantas] = useState(1);
   const [primeiroVencimento, setPrimeiroVencimento] = useState(hojeIso());
@@ -428,14 +438,7 @@ function LancarNota({
   }, [almoxId, almoxarifados]);
 
   const total = useMemo(
-    () =>
-      Math.round(
-        linhas.reduce((s, l) => {
-          const q = lerQuantidade(l.quantidade);
-          const v = Number(l.valorUnitario || 0);
-          return s + (Number.isFinite(q) ? Math.round(q * v * 100) / 100 : 0);
-        }, 0) * 100,
-      ) / 100,
+    () => Math.round(linhas.reduce((s, l) => s + totalDaLinha(l), 0) * 100) / 100,
     [linhas],
   );
 
@@ -503,9 +506,48 @@ function LancarNota({
     setLinhas((atual) => atual.map((l) => (l.chave === chave ? { ...l, ...parte } : l)));
   }
 
+  const linhaAberta = linhas.find((l) => l.chave === aberta) ?? linhas[linhas.length - 1];
+
+  /** Abre um item da lista; a linha que ficou sem produto some. */
+  function abrir(chave: string) {
+    setLinhas((atual) => atual.filter((l) => l.produto || l.chave === chave));
+    setAberta(chave);
+  }
+
+  function outroProduto() {
+    const nova = novaLinha();
+    setLinhas((atual) => [...atual, nova]);
+    setAberta(nova.chave);
+  }
+
+  /** Tirar o que está aberto deixa a procura pronta para o próximo. */
+  function tirar(chave: string) {
+    const resto = linhas.filter((l) => l.chave !== chave);
+    if (chave !== linhaAberta.chave) {
+      setLinhas(resto);
+      return;
+    }
+    const vazia = resto.find((l) => !l.produto) ?? novaLinha();
+    setLinhas(resto.includes(vazia) ? resto : [...resto, vazia]);
+    setAberta(vazia.chave);
+  }
+
+  const itens = (
+    <ItensDaNota
+      linhas={linhasProntas}
+      aberta={linhaAberta.chave}
+      total={total}
+      onAbrir={abrir}
+      onTirar={tirar}
+    />
+  );
+
   return (
     <Janela titulo="Lançar nota fiscal" onFechar={onFechar} media>
       <FormularioEmPassos>
+      {/* No computador, o formulário à esquerda e o que já entrou à direita. */}
+      <div className="md:grid md:grid-cols-[minmax(0,1fr)_19rem] md:items-start md:gap-5">
+        <div className="min-w-0">
         <div className="grid max-w-2xl grid-cols-1 gap-3">
           <EscolherFornecedor fornecedor={fornecedor} onEscolher={setFornecedor} />
 
@@ -556,35 +598,28 @@ function LancarNota({
           )}
         </div>
 
-        <div className="mt-5 max-w-2xl" data-passo="Produtos">
+        <div
+          className="mt-4 max-w-2xl"
+          data-passo="Produtos"
+          data-passo-valor={`${linhasProntas.length} produto(s) · ${formatBRL(total)}`}
+        >
           <div className="rotulo">Produtos da nota</div>
-          <div className="space-y-2">
-            {linhas.map((l) => (
-              <LinhaDoProduto
-                key={l.chave}
-                linha={l}
-                jaEscolhidos={linhas.filter((x) => x.produto).map((x) => x.produto!.id)}
-                onMudar={(parte) => mudarLinha(l.chave, parte)}
-                onTirar={
-                  linhas.length > 1
-                    ? () => setLinhas((atual) => atual.filter((x) => x.chave !== l.chave))
-                    : undefined
-                }
-              />
-            ))}
-          </div>
-          <div className="mt-2 flex flex-wrap items-center justify-between gap-2">
-            <button
-              type="button"
-              onClick={() => setLinhas((atual) => [...atual, novaLinha()])}
-              className="btn btn-ferramenta btn-p"
-            >
-              + Outro produto
-            </button>
-            <span className="text-sm text-tinta-600">
-              Total da nota <strong className="valor ml-1">{formatBRL(total)}</strong>
-            </span>
-          </div>
+          <LinhaDoProduto
+            key={linhaAberta.chave}
+            linha={linhaAberta}
+            jaEscolhidos={linhasProntas.map((l) => l.produto!.id)}
+            onMudar={(parte) => mudarLinha(linhaAberta.chave, parte)}
+          />
+          <button
+            type="button"
+            onClick={outroProduto}
+            disabled={!linhaAberta.produto}
+            className="btn btn-ferramenta btn-p mt-2"
+          >
+            + Outro produto
+          </button>
+          {/* No celular não há lado: a lista vem logo abaixo. */}
+          {celular && <div className="mt-3">{itens}</div>}
         </div>
 
         <div className="mt-5 grid max-w-2xl grid-cols-1 gap-3" data-passo="Pagamento">
@@ -673,6 +708,9 @@ function LancarNota({
             </div>
           )}
         </div>
+        </div>
+        {!celular && <aside className="md:sticky md:top-0">{itens}</aside>}
+      </div>
 
         {lancar.isError && (
           <div className="mt-4">
@@ -777,17 +815,99 @@ interface ProdutoAchado {
   patrimonio: boolean;
 }
 
+/** O que já está na nota, em linhas curtas: tocar numa abre-a para acertar. */
+function ItensDaNota({
+  linhas,
+  aberta,
+  total,
+  onAbrir,
+  onTirar,
+}: {
+  linhas: LinhaDeProduto[];
+  aberta: string;
+  total: number;
+  onAbrir: (chave: string) => void;
+  onTirar: (chave: string) => void;
+}) {
+  return (
+    <div className="rounded-xl border border-tinta-200">
+      <div className="flex justify-between border-b border-tinta-200 px-3 py-1.5 text-[11px] font-semibold uppercase tracking-wide text-tinta-500">
+        <span>Itens da nota</span>
+        <span className="num">{linhas.length}</span>
+      </div>
+      {linhas.length === 0 ? (
+        <p className="px-3 py-4 text-center text-xs text-tinta-400">
+          Os produtos adicionados aparecem aqui.
+        </p>
+      ) : (
+        <ul className="rolagem-fina max-h-96 divide-y divide-tinta-200 overflow-y-auto">
+          {linhas.map((l) => {
+            const q = lerQuantidade(l.quantidade);
+            const falta = !(q > 0)
+              ? 'falta a quantidade'
+              : l.valorUnitario === ''
+                ? 'falta o valor'
+                : null;
+            return (
+              <li
+                key={l.chave}
+                className={`flex items-stretch ${l.chave === aberta ? 'bg-brand-500/10' : ''}`}
+              >
+                <button
+                  type="button"
+                  onClick={() => onAbrir(l.chave)}
+                  className="min-w-0 flex-1 py-1.5 pl-3 text-left"
+                  title={`${l.produto!.descricao} — tocar para acertar`}
+                >
+                  <span className="block truncate text-xs font-semibold text-tinta-800">
+                    {l.produto!.descricao}
+                  </span>
+                  <span className="flex justify-between gap-2 text-[11px] text-tinta-500">
+                    {falta ? (
+                      <span className="text-amber-600">{falta}</span>
+                    ) : (
+                      // A quantidade como foi entendida: "100.000" aqui é cem mil.
+                      <span className="num truncate">
+                        {q.toLocaleString('pt-BR', { maximumFractionDigits: 5 })}{' '}
+                        {l.produto!.unidade} × {formatPrecoUnitario(l.valorUnitario)}
+                      </span>
+                    )}
+                    <span className="num shrink-0 text-tinta-800">
+                      {formatBRL(totalDaLinha(l))}
+                    </span>
+                  </span>
+                </button>
+                <button
+                  type="button"
+                  onClick={() => onTirar(l.chave)}
+                  className="shrink-0 px-2.5 text-base text-tinta-400 hover:text-rose-600"
+                  title="Tirar da nota"
+                  aria-label={`Tirar ${l.produto!.descricao} da nota`}
+                >
+                  ×
+                </button>
+              </li>
+            );
+          })}
+        </ul>
+      )}
+      <div className="flex items-baseline justify-between border-t border-tinta-200 px-3 py-2 text-xs text-tinta-500">
+        <span>Total da nota</span>
+        <strong className="valor text-sm">{formatBRL(total)}</strong>
+      </div>
+    </div>
+  );
+}
+
 /** Um produto da nota: procurar pelo nome ou código, quantidade e valor. */
 function LinhaDoProduto({
   linha,
   jaEscolhidos,
   onMudar,
-  onTirar,
 }: {
   linha: LinhaDeProduto;
   jaEscolhidos: number[];
   onMudar: (parte: Partial<LinhaDeProduto>) => void;
-  onTirar?: () => void;
 }) {
   const [termo, setTermo] = useState('');
   const busca = useAtrasado(termo.trim());
@@ -825,20 +945,13 @@ function LinhaDoProduto({
     const lista = (achados.data ?? []).filter((p) => !jaEscolhidos.includes(p.produtoId));
     return (
       <div className="rounded-xl border border-tinta-200 p-2">
-        <div className="flex items-center gap-2">
-          <input
-            value={termo}
-            onChange={(e) => setTermo(e.target.value)}
-            className="campo"
-            placeholder="Procurar o produto pelo nome ou código"
-            autoComplete="off"
-          />
-          {onTirar && (
-            <button type="button" onClick={onTirar} className="btn btn-alerta btn-p shrink-0">
-              Tirar
-            </button>
-          )}
-        </div>
+        <input
+          value={termo}
+          onChange={(e) => setTermo(e.target.value)}
+          className="campo"
+          placeholder="Procurar o produto pelo nome ou código"
+          autoComplete="off"
+        />
         {(achados.isLoading || escolher.isPending) && <p className="ajuda">Procurando…</p>}
         {achados.data && lista.length === 0 && <p className="ajuda">Nenhum produto com esse nome.</p>}
         {lista.length > 0 && !escolher.isPending && (
@@ -860,54 +973,46 @@ function LinhaDoProduto({
     );
   }
 
-  const q = lerQuantidade(linha.quantidade);
-  const totalDaLinha = Number.isFinite(q)
-    ? Math.round(q * Number(linha.valorUnitario || 0) * 100) / 100
-    : 0;
-
   return (
     <div className="rounded-xl border border-tinta-200 p-2">
-      <div className="flex items-start justify-between gap-2">
-        <div className="min-w-0 text-sm font-semibold text-tinta-900">
+      <div className="flex items-center justify-between gap-2">
+        <div className="min-w-0 truncate text-[13px] font-semibold text-tinta-900">
           {linha.produto.descricao}
-          <span className="num ml-2 text-xs font-normal text-tinta-400">{linha.produto.id}</span>
+          <span className="num ml-2 text-[11px] font-normal text-tinta-400">{linha.produto.id}</span>
         </div>
-        <div className="flex shrink-0 gap-1">
-          <button
-            type="button"
-            onClick={() => onMudar({ produto: null })}
-            className="btn btn-ferramenta btn-p"
-          >
-            Trocar
-          </button>
-          {onTirar && (
-            <button type="button" onClick={onTirar} className="btn btn-alerta btn-p">
-              Tirar
-            </button>
-          )}
-        </div>
+        <button
+          type="button"
+          onClick={() => onMudar({ produto: null })}
+          className="btn btn-ferramenta btn-p shrink-0"
+        >
+          Trocar
+        </button>
       </div>
-      <div className="mt-2 flex flex-wrap items-end gap-2">
-        <label className="text-xs text-tinta-500">
+      <div className="mt-1.5 flex flex-wrap items-end gap-2">
+        <label className="flex flex-col gap-0.5 text-[11px] text-tinta-500">
           Quantidade{linha.produto.unidade ? ` (${linha.produto.unidade})` : ''}
           <input
             value={linha.quantidade}
             onChange={(e) => onMudar({ quantidade: e.target.value.replace(/[^\d.,]/g, '') })}
-            className="campo num mt-0.5 w-28"
+            className="campo num w-28"
             inputMode="decimal"
             autoComplete="off"
           />
         </label>
-        <label className="text-xs text-tinta-500">
+        <label className="flex flex-col gap-0.5 text-[11px] text-tinta-500">
           Valor de cada
           <CampoDinheiro
             valor={linha.valorUnitario}
             onChange={(v) => onMudar({ valorUnitario: v })}
-            className="campo num mt-0.5 w-32"
-            placeholder="0,00"
+            className="campo num w-32"
+            placeholder="0,0000"
+            // O drop se compra por fração de centavo: R$ 0,4599 o metro.
+            casas={4}
           />
         </label>
-        <span className="num ml-auto pb-1.5 text-sm text-tinta-700">{formatBRL(totalDaLinha)}</span>
+        <span className="num ml-auto pb-1.5 text-[13px] text-tinta-700">
+          {formatBRL(totalDaLinha(linha))}
+        </span>
       </div>
     </div>
   );
