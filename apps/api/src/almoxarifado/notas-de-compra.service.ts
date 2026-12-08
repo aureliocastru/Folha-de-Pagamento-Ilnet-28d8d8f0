@@ -25,6 +25,17 @@ export interface ParcelaDaNota {
   idFnApagar?: number | null;
 }
 
+/** A nota fechada sem lançar, como a tela a lê de volta. */
+export interface RascunhoNaTela {
+  id: string;
+  dados: Record<string, unknown>;
+  atualizadoPor: string;
+  atualizadoEm: string;
+}
+
+/** Um rascunho é um formulário; o que passa disto não é um. */
+const MAIOR_RASCUNHO = 100_000;
+
 /** A nota como as telas a leem. */
 export interface NotaNaTela {
   id: string;
@@ -42,6 +53,8 @@ export interface NotaNaTela {
   lancadaEm: string;
   decididaPor: string | null;
   motivoDaRecusa: string | null;
+  /** Null = as parcelas nunca foram editadas depois do lançamento. */
+  editadaEm: string | null;
 }
 
 /**
@@ -53,11 +66,15 @@ export interface NotaNaTela {
  * ficam guardadas aqui. Quem cuida do Contas a Pagar vê a nota esperando e
  * decide: confirmando, cada parcela vira uma conta a pagar no IXC, pelo mesmo
  * caminho da despesa lançada à mão; recusando, nenhuma conta nasce — e o
- * estoque, que já entrou, não é tocado.
+ * estoque, que já entrou, não é tocado. Enquanto ninguém decidiu, o
+ * almoxarifado ainda pode acertar as parcelas.
  */
 @Injectable()
 export class NotasDeCompraService {
   private readonly logger = new Logger(NotasDeCompraService.name);
+
+  /** As notas sendo editadas, decididas ou desfeitas agora. */
+  private readonly mexendo = new Set<string>();
 
   constructor(
     private readonly prisma: PrismaService,
@@ -77,16 +94,14 @@ export class NotasDeCompraService {
       almoxId: number;
       itens: Array<{ produtoId: number; quantidade: number; valorUnitario: number }>;
       parcelas?: Array<{ vencimento: string; valor: number }>;
+      rascunhoId?: string;
     },
     quem: Quem,
   ): Promise<NotaNaTela> {
     // Só os algarismos, como vai ao IXC: "166.192.941" e "166192941" são a mesma nota.
     const numeroNota = numeroDaNotaParaIxc(dados.numeroNota);
     const total = totalDosItens(dados.itens);
-    const parcelas = (dados.parcelas ?? []).map((p) => ({
-      vencimento: p.vencimento.slice(0, 10),
-      valor: centavos(p.valor),
-    }));
+    const parcelas = limparParcelas(dados.parcelas ?? []);
     conferirParcelas(parcelas, total);
 
     // A mesma nota do mesmo fornecedor duas vezes dobraria o estoque.
@@ -134,7 +149,99 @@ export class NotasDeCompraService {
         lancadaPor: quem.nome,
       },
     });
+    // A nota já está lançada: o rascunho que sobrar não a desfaz.
+    if (dados.rascunhoId) {
+      await this.descartarRascunho(dados.rascunhoId).catch((err: unknown) =>
+        this.logger.warn(`Nota ${numeroNota}: o rascunho não saiu (${motivoDe(err)}).`),
+      );
+    }
     return naTela(nota);
+  }
+
+  /**
+   * Acerta as parcelas de uma nota que o Contas a Pagar ainda não decidiu:
+   * datas, valores e quantas são. A compra no IXC não é tocada — os produtos,
+   * o fornecedor e o número ficam como foram lançados, e a soma continua tendo
+   * de fechar com o total da nota.
+   */
+  editarParcelas(
+    id: string,
+    novas: Array<{ vencimento: string; valor: number }>,
+    quem: Quem,
+  ): Promise<NotaNaTela> {
+    return this.umPorVez(id, async () => {
+      const nota = await this.umaAguardando(id);
+      if (lerParcelas(nota.parcelas).some((p) => p.idFnApagar)) {
+        throw new BadRequestException(
+          'Parte das parcelas desta nota já virou conta a pagar: elas não podem mais ser editadas.',
+        );
+      }
+      if (novas.length === 0) {
+        throw new BadRequestException('A nota precisa de pelo menos uma parcela.');
+      }
+      const parcelas = limparParcelas(novas);
+      conferirParcelas(parcelas, Number(nota.valorTotal));
+      const salva = await this.prisma.notaDeCompra.update({
+        where: { id },
+        data: { parcelas: parcelas as unknown as Prisma.InputJsonValue, editadaEm: new Date() },
+      });
+      this.logger.log(`${quem.nome} editou as parcelas da nota ${nota.numeroNota}.`);
+      return naTela(salva);
+    });
+  }
+
+  // --- Rascunhos ---
+
+  /** As notas fechadas sem lançar, da mexida mais recente para a mais velha. */
+  async listarRascunhos(): Promise<RascunhoNaTela[]> {
+    const rascunhos = await this.prisma.rascunhoDeNota.findMany({
+      orderBy: { updatedAt: 'desc' },
+      take: 50,
+    });
+    return rascunhos.map((r) => ({
+      id: r.id,
+      dados: r.dados as Record<string, unknown>,
+      atualizadoPor: r.atualizadoPor,
+      atualizadoEm: r.updatedAt.toISOString(),
+    }));
+  }
+
+  /** Cria ou regrava o rascunho. Não vai ao IXC nem mexe no estoque. */
+  async guardarRascunho(
+    id: string,
+    dados: Record<string, unknown>,
+    quem: Quem,
+  ): Promise<{ id: string }> {
+    if (JSON.stringify(dados).length > MAIOR_RASCUNHO) {
+      throw new BadRequestException('O rascunho está grande demais para guardar.');
+    }
+    const json = dados as Prisma.InputJsonValue;
+    await this.prisma.rascunhoDeNota.upsert({
+      where: { id },
+      create: { id, dados: json, criadoPor: quem.nome, atualizadoPor: quem.nome },
+      update: { dados: json, atualizadoPor: quem.nome },
+    });
+    return { id };
+  }
+
+  /** `deleteMany`: descartar o que já saiu não é erro. */
+  async descartarRascunho(id: string): Promise<void> {
+    await this.prisma.rascunhoDeNota.deleteMany({ where: { id } });
+  }
+
+  /** Editar enquanto se confirma criaria contas de parcelas que já mudaram. */
+  private async umPorVez<T>(id: string, fazer: () => Promise<T>): Promise<T> {
+    if (this.mexendo.has(id)) {
+      throw new BadRequestException(
+        'Esta nota está sendo mexida agora. Espere um instante e tente de novo.',
+      );
+    }
+    this.mexendo.add(id);
+    try {
+      return await fazer();
+    } finally {
+      this.mexendo.delete(id);
+    }
   }
 
   /**
@@ -199,12 +306,26 @@ export class NotasDeCompraService {
    * número do título é gravado parcela a parcela, e uma confirmação que parou
    * no meio (o IXC caiu na terceira) continua de onde parou.
    */
-  async confirmar(
+  confirmar(
     id: string,
-    opcoes: { categoriaId?: string },
+    opcoes: { categoriaId?: string; editadaEm?: string | null },
+    quem: Quem & { id?: string },
+  ): Promise<NotaNaTela> {
+    return this.umPorVez(id, () => this.criarAsContas(id, opcoes, quem));
+  }
+
+  private async criarAsContas(
+    id: string,
+    opcoes: { categoriaId?: string; editadaEm?: string | null },
     quem: Quem & { id?: string },
   ): Promise<NotaNaTela> {
     const nota = await this.umaAguardando(id);
+    if ((opcoes.editadaEm ?? null) !== (nota.editadaEm?.toISOString() ?? null)) {
+      throw new BadRequestException(
+        'O almoxarifado editou as parcelas desta nota depois que você a abriu. ' +
+          'Feche, abra de novo e confira.',
+      );
+    }
     const parcelas = lerParcelas(nota.parcelas);
     const itens = nota.itens as unknown as CompraLancada['itens'];
     const resumo = resumoDosItens(itens);
@@ -288,7 +409,15 @@ export class NotasDeCompraService {
   }
 
   /** Nenhuma conta nasce desta nota. O estoque, que já entrou, fica como está. */
-  async recusar(id: string, motivo: string | undefined, quem: Quem): Promise<NotaNaTela> {
+  recusar(id: string, motivo: string | undefined, quem: Quem): Promise<NotaNaTela> {
+    return this.umPorVez(id, () => this.semContas(id, motivo, quem));
+  }
+
+  private async semContas(
+    id: string,
+    motivo: string | undefined,
+    quem: Quem,
+  ): Promise<NotaNaTela> {
     const nota = await this.umaAguardando(id);
     if (lerParcelas(nota.parcelas).some((p) => p.idFnApagar)) {
       throw new BadRequestException(
@@ -320,7 +449,11 @@ export class NotasDeCompraService {
    * o estoque. Se o IXC recusar no meio, a nota fica, com o que ainda resta
    * dela, e o Desfazer pode ser repetido: ele continua de onde parou.
    */
-  async desfazer(id: string, quem: Quem): Promise<{ desfeita: true }> {
+  desfazer(id: string, quem: Quem): Promise<{ desfeita: true }> {
+    return this.umPorVez(id, () => this.apagarTudo(id, quem));
+  }
+
+  private async apagarTudo(id: string, quem: Quem): Promise<{ desfeita: true }> {
     const nota = await this.prisma.notaDeCompra.findUnique({ where: { id } });
     if (!nota) throw new NotFoundException('Nota não encontrada.');
     const parcelas = lerParcelas(nota.parcelas);
@@ -407,6 +540,14 @@ function centavos(v: number): number {
   return Math.round(Number(v) * 100) / 100;
 }
 
+/** O dia sem hora e o valor ao centavo. */
+function limparParcelas(parcelas: Array<{ vencimento: string; valor: number }>) {
+  return parcelas.map((p) => ({
+    vencimento: p.vencimento.slice(0, 10),
+    valor: centavos(p.valor),
+  }));
+}
+
 /** A soma dos produtos, como a nota a imprime. */
 export function totalDosItens(
   itens: Array<{ quantidade: number; valorUnitario: number }>,
@@ -465,5 +606,6 @@ function naTela(n: NotaDeCompra): NotaNaTela {
     lancadaEm: n.createdAt.toISOString(),
     decididaPor: n.decididaPor,
     motivoDaRecusa: n.motivoDaRecusa,
+    editadaEm: n.editadaEm?.toISOString() ?? null,
   };
 }

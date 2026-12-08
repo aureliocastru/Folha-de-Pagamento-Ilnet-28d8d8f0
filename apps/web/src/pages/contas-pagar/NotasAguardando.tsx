@@ -80,6 +80,7 @@ function ConfirmarNota({
   onFechar: () => void;
   onDecidida: () => void;
 }) {
+  const qc = useQueryClient();
   const [categoriaId, setCategoriaId] = useState('');
   const [recusando, setRecusando] = useState(false);
   const [motivo, setMotivo] = useState('');
@@ -91,8 +92,13 @@ function ConfirmarNota({
 
   const confirmar = useMutation({
     mutationFn: async () =>
-      api.post(`/notas-de-compra/${nota.id}/confirmar`, categoriaId ? { categoriaId } : {}),
+      api.post(`/notas-de-compra/${nota.id}/confirmar`, {
+        ...(categoriaId ? { categoriaId } : {}),
+        // O que se viu na tela: se o almoxarifado editou depois, o servidor recusa.
+        editadaEm: nota.editadaEm,
+      }),
     onSuccess: onDecidida,
+    onError: () => void qc.invalidateQueries({ queryKey: ['notas-de-compra'] }),
   });
   const recusar = useMutation({
     mutationFn: async () =>

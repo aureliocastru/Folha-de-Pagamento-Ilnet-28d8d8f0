@@ -10,6 +10,7 @@ import {
   ParseUUIDPipe,
   Patch,
   Post,
+  Put,
   Query,
   Req,
   Res,
@@ -39,6 +40,8 @@ import {
   PadraoDoUsuarioDto,
   SaidaDeEstoqueDto,
   PrecoDoEstoqueDto,
+  ParcelasDaNotaDto,
+  RascunhoDeNotaDto,
   SerieDoPatrimonioDto,
   TransferenciaDto,
   TransferirProdutoDto,
@@ -287,6 +290,37 @@ export class AlmoxarifadoController {
   @HttpCode(201)
   lancarNota(@Body() dto: NotaDeCompraDto, @Req() req: Request) {
     return this.notas.lancar(dto, quem(req));
+  }
+
+  /** Datas e valores das parcelas, enquanto o Contas a Pagar não decidiu. */
+  @Put('notas/:id/parcelas')
+  editarParcelasDaNota(
+    @Param('id', ParseUUIDPipe) id: string,
+    @Body() dto: ParcelasDaNotaDto,
+    @Req() req: Request,
+  ) {
+    return this.notas.editarParcelas(id, dto.parcelas, quem(req));
+  }
+
+  /** As notas fechadas sem lançar. */
+  @Get('notas/rascunhos')
+  rascunhosDeNota() {
+    return this.notas.listarRascunhos();
+  }
+
+  @Put('notas/rascunhos/:id')
+  guardarRascunhoDeNota(
+    @Param('id', ParseUUIDPipe) id: string,
+    @Body() dto: RascunhoDeNotaDto,
+    @Req() req: Request,
+  ) {
+    return this.notas.guardarRascunho(id, dto.dados, quem(req));
+  }
+
+  @Delete('notas/rascunhos/:id')
+  @HttpCode(204)
+  descartarRascunhoDeNota(@Param('id', ParseUUIDPipe) id: string) {
+    return this.notas.descartarRascunho(id);
   }
 
   /** Apaga do IXC o que a nota lançou: as contas a pagar, os produtos e a compra. */

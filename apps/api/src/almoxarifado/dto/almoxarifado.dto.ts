@@ -8,6 +8,7 @@ import {
   IsInt,
   IsISO8601,
   IsNumber,
+  IsObject,
   IsOptional,
   IsString,
   IsUUID,
@@ -378,11 +379,35 @@ export class NotaDeCompraDto {
   @ValidateNested({ each: true })
   @Type(() => ParcelaDaNotaDto)
   parcelas?: ParcelaDaNotaDto[];
+
+  /** O rascunho de onde a nota saiu: some quando ela é lançada. */
+  @IsOptional() @IsUUID() rascunhoId?: string;
+}
+
+/** As parcelas acertadas de uma nota que ainda aguarda o Contas a Pagar. */
+export class ParcelasDaNotaDto {
+  @IsArray()
+  @ArrayMinSize(1, { message: 'A nota precisa de pelo menos uma parcela.' })
+  @ArrayMaxSize(48)
+  @ValidateNested({ each: true })
+  @Type(() => ParcelaDaNotaDto)
+  parcelas!: ParcelaDaNotaDto[];
+}
+
+/**
+ * A nota pela metade. Os campos são os da tela, ainda incompletos — por isso
+ * não há o que validar neles além de ser um objeto.
+ */
+export class RascunhoDeNotaDto {
+  @IsObject() dados!: Record<string, unknown>;
 }
 
 /** A confirmação, no Contas a Pagar, de que as parcelas da nota viram contas. */
 export class ConfirmarNotaDto {
   @IsOptional() @IsUUID() categoriaId?: string;
+
+  /** O `editadaEm` da nota que estava na tela de quem confirmou. */
+  @IsOptional() @IsString() editadaEm?: string | null;
 }
 
 export class RecusarNotaDto {

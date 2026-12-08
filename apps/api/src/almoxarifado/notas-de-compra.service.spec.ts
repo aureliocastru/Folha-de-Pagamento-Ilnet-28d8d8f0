@@ -6,7 +6,8 @@ import { mesmaNota, numeroDaNotaParaIxc } from './produtos.service';
  *
  *  - lançar a nota põe os produtos no IXC e **não** cria conta a pagar;
  *  - as contas só nascem na confirmação, uma por parcela, e nunca em dobro;
- *  - a mesma nota do mesmo fornecedor não entra duas vezes no estoque.
+ *  - a mesma nota do mesmo fornecedor não entra duas vezes no estoque;
+ *  - editar as parcelas não toca na compra do IXC.
  */
 
 const PEDIDO = {
@@ -51,6 +52,10 @@ function montar(existente: Record<string, unknown> | null = null) {
     },
     classificacaoConta: { upsert: jest.fn(async () => ({})) },
     notaFiscalDoTitulo: { upsert: jest.fn(async (_p: Record<string, unknown>) => ({})) },
+    rascunhoDeNota: {
+      upsert: jest.fn(async (_p: { create: Record<string, unknown> }) => ({})),
+      deleteMany: jest.fn(async () => ({ count: 1 })),
+    },
   };
   const produtos = {
     lancarCompra: jest.fn(async (d: typeof PEDIDO) => ({
@@ -281,6 +286,99 @@ describe('desfazer a nota', () => {
     await service.desfazer(nota.id, { nome: 'Almoxarife' });
     expect(contasPagar.remover).not.toHaveBeenCalled();
     expect(produtos.desfazerCompra).toHaveBeenCalledTimes(1);
+  });
+});
+
+describe('editar as parcelas da nota que aguarda o financeiro', () => {
+  const NOVAS = [
+    { vencimento: '2027-02-10', valor: 150 },
+    { vencimento: '2027-03-25', valor: 50 },
+  ];
+
+  it('troca datas e valores sem tocar no IXC', async () => {
+    const { service, produtos, contasPagar } = montar();
+    const nota = await service.lancar(PEDIDO, { nome: 'Almoxarife' });
+
+    const editada = await service.editarParcelas(nota.id, NOVAS, { nome: 'Almoxarife' });
+
+    expect(editada.parcelas).toEqual(NOVAS);
+    expect(editada).toMatchObject({ situacao: 'AGUARDANDO', entradaId: 3600, valorTotal: 200 });
+    expect(editada.editadaEm).not.toBeNull();
+    expect(produtos.lancarCompra).toHaveBeenCalledTimes(1);
+    expect(produtos.desfazerCompra).not.toHaveBeenCalled();
+    expect(contasPagar.criarDespesa).not.toHaveBeenCalled();
+  });
+
+  it('as parcelas continuam tendo de somar o total da nota', async () => {
+    const { service, prisma } = montar();
+    const nota = await service.lancar(PEDIDO, { nome: 'Almoxarife' });
+
+    await expect(
+      service.editarParcelas(nota.id, [{ vencimento: '2027-02-10', valor: 150 }], { nome: 'A' }),
+    ).rejects.toThrow(/parcelas somam/);
+    await expect(service.editarParcelas(nota.id, [], { nome: 'A' })).rejects.toThrow(
+      /pelo menos uma/,
+    );
+    expect(prisma.notaDeCompra.update).not.toHaveBeenCalled();
+  });
+
+  it('nota já confirmada não se edita', async () => {
+    const { service } = montar();
+    const nota = await service.lancar(PEDIDO, { nome: 'Almoxarife' });
+    await service.confirmar(nota.id, {}, { nome: 'Chefe' });
+
+    await expect(service.editarParcelas(nota.id, NOVAS, { nome: 'A' })).rejects.toThrow(
+      /já foi decidida/,
+    );
+  });
+
+  it('nem a que já tem parte das parcelas virada em conta', async () => {
+    const { service, contasPagar } = montar();
+    const nota = await service.lancar(PEDIDO, { nome: 'Almoxarife' });
+    contasPagar.criarDespesa
+      .mockResolvedValueOnce({ id: 'c', idFnApagarIxc: 9001 })
+      .mockRejectedValueOnce(new Error('IXC fora'));
+    await expect(service.confirmar(nota.id, {}, { nome: 'Chefe' })).rejects.toThrow();
+
+    await expect(service.editarParcelas(nota.id, NOVAS, { nome: 'A' })).rejects.toThrow(
+      /não podem mais ser editadas/,
+    );
+  });
+
+  it('o financeiro não confirma as parcelas antigas que ficaram na tela', async () => {
+    const { service, contasPagar } = montar();
+    const nota = await service.lancar(PEDIDO, { nome: 'Almoxarife' });
+    const editada = await service.editarParcelas(nota.id, NOVAS, { nome: 'A' });
+
+    await expect(
+      service.confirmar(nota.id, { editadaEm: null }, { nome: 'Chefe' }),
+    ).rejects.toThrow(/editou as parcelas/);
+    expect(contasPagar.criarDespesa).not.toHaveBeenCalled();
+
+    await service.confirmar(nota.id, { editadaEm: editada.editadaEm }, { nome: 'Chefe' });
+    expect(contasPagar.criarDespesa.mock.calls.map((x) => x[0].valor)).toEqual([150, 50]);
+  });
+});
+
+describe('o rascunho da nota', () => {
+  it('lançar a nota apaga o rascunho de onde ela saiu', async () => {
+    const { service, prisma } = montar();
+    await service.lancar({ ...PEDIDO, rascunhoId: 'r-1' }, { nome: 'Almoxarife' });
+    expect(prisma.rascunhoDeNota.deleteMany).toHaveBeenCalledWith({ where: { id: 'r-1' } });
+  });
+
+  it('lançamento recusado deixa o rascunho onde está', async () => {
+    const { service, prisma, produtos } = montar();
+    produtos.lancarCompra.mockRejectedValueOnce(new Error('IXC fora'));
+    await expect(service.lancar({ ...PEDIDO, rascunhoId: 'r-1' }, { nome: 'A' })).rejects.toThrow();
+    expect(prisma.rascunhoDeNota.deleteMany).not.toHaveBeenCalled();
+  });
+
+  it('guardar não vai ao IXC', async () => {
+    const { service, produtos, prisma } = montar();
+    await service.guardarRascunho('r-1', { numeroNota: '12' }, { nome: 'Almoxarife' });
+    expect(prisma.rascunhoDeNota.upsert).toHaveBeenCalledTimes(1);
+    expect(produtos.lancarCompra).not.toHaveBeenCalled();
   });
 });
 

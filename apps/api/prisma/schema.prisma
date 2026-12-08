@@ -4469,12 +4469,34 @@ model NotaDeCompra {
   decididaEm     DateTime? @map("decidida_em")
   motivoDaRecusa String?   @map("motivo_da_recusa")
 
+  /// Quando o almoxarifado acertou as parcelas depois de lançar. É o que impede
+  /// o Contas a Pagar de confirmar as antigas que ficaram abertas na tela.
+  editadaEm DateTime? @map("editada_em")
+
   createdAt DateTime @default(now()) @map("created_at")
   updatedAt DateTime @updatedAt @map("updated_at")
 
   @@index([situacao])
   @@index([idFornecedorIxc, numeroNota])
   @@map("notas_de_compra")
+}
+
+/// A nota de compra que ficou pela metade na tela: guardada enquanto se digita,
+/// e apagada quando é lançada ou descartada. Não toca no IXC nem no estoque.
+model RascunhoDeNota {
+  /// Dado pela tela, para o salvar sozinho não criar um a cada tecla.
+  id String @id
+
+  /// O que está no formulário, como a tela o escreveu.
+  dados Json
+
+  criadoPor     String @map("criado_por")
+  atualizadoPor String @map("atualizado_por")
+
+  createdAt DateTime @default(now()) @map("created_at")
+  updatedAt DateTime @updatedAt @map("updated_at")
+
+  @@map("rascunhos_de_nota")
 }
 
 // ---------------------------------------------------------------------------

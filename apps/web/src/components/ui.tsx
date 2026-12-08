@@ -599,10 +599,13 @@ export function Janela({
   children,
   larga = false,
   media = false,
+  guardaSozinha = false,
 }: {
   titulo: string;
   onFechar: () => void;
   children: ReactNode;
+  /** O que se digita aqui fica guardado: fechar não perde nada, nem pergunta. */
+  guardaSozinha?: boolean;
   /** Sem efeito desde 12/11/2026: no celular toda janela fica no alto. */
   noAlto?: boolean;
   /**
@@ -631,12 +634,13 @@ export function Janela({
   const fecharComCuidado = useCallback(() => {
     if (
       mexido.current &&
+      !guardaSozinha &&
       !window.confirm('Você preencheu alguma coisa nesta janela. Fechar assim mesmo?')
     ) {
       return;
     }
     onFechar();
-  }, [onFechar]);
+  }, [onFechar, guardaSozinha]);
 
   /*
    * O Esc é só da janela de cima. Com uma aberta por cima da outra (o Editar

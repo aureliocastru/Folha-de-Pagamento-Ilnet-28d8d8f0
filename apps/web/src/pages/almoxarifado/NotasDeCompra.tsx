@@ -1,6 +1,6 @@
 import { ajustarAbaixo } from '../../lib/parcelas';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
-import { useEffect, useMemo, useState } from 'react';
+import { useEffect, useMemo, useRef, useState } from 'react';
 import { CampoDeData } from '../../components/CampoDeData';
 import { FormularioEmPassos } from '../../components/FormularioEmPassos';
 import {
@@ -12,6 +12,7 @@ import {
   Pagina,
   Selo,
   Vazio,
+  type Tom,
 } from '../../components/ui';
 import { api, mensagemErro } from '../../lib/api';
 import { useCelular } from '../../lib/celular';
@@ -20,28 +21,50 @@ import {
   dividirEmParcelas,
   hojeIso,
   lerQuantidade,
+  notaEmBranco,
   numerosDasPecas,
+  pagamentoDaNota,
   pecasSemNumero,
+  podeEditar,
+  temOQueGuardar,
+  totalDaLinha,
+  totalDasLinhas,
+  type ConteudoDaNota,
   type IntervaloDasParcelas,
   type NotaDeCompra,
+  type PagamentoDaNota,
+  type RascunhoDeNota,
 } from '../../lib/notas-de-compra';
 import type { OpcoesDoEstoque } from '../../lib/types';
+import { CHAVE_DOS_RASCUNHOS, novoId, useRascunhoDaNota } from './useRascunhoDaNota';
 
 /**
  * As notas fiscais de compra: o almoxarife lança a nota quando o material
  * chega. Os produtos entram no estoque do IXC na hora (uma compra de Entradas
- * › Compras); as parcelas ficam esperando a confirmação do Contas a Pagar.
+ * › Compras); as parcelas ficam esperando a confirmação do Contas a Pagar — e
+ * até lá as datas e os valores delas podem ser editados. A nota fechada sem
+ * lançar fica na lista como rascunho.
  */
 export function NotasDeCompra() {
-  const [lancando, setLancando] = useState(false);
-  const [feita, setFeita] = useState<NotaDeCompra | null>(null);
+  const [lancando, setLancando] = useState<{
+    id: string;
+    conteudo: ConteudoDaNota;
+    guardado: boolean;
+  } | null>(null);
+  const [editando, setEditando] = useState<NotaDeCompra | null>(null);
   const [aberta, setAberta] = useState<NotaDeCompra | null>(null);
-  const [desfeita, setDesfeita] = useState<string | null>(null);
+  const [aviso, setAviso] = useState<{ tom: Tom; texto: string } | null>(null);
 
   const notas = useQuery({
     queryKey: ['almoxarifado', 'notas'],
     queryFn: async () => (await api.get<NotaDeCompra[]>('/almoxarifado/notas')).data,
   });
+  const rascunhos = useQuery({
+    queryKey: CHAVE_DOS_RASCUNHOS,
+    queryFn: async () =>
+      (await api.get<RascunhoDeNota[]>('/almoxarifado/notas/rascunhos')).data,
+  });
+  const vazia = (notas.data ?? []).length === 0 && (rascunhos.data ?? []).length === 0;
 
   return (
     <Pagina>
@@ -49,46 +72,69 @@ export function NotasDeCompra() {
         secao="Almoxarifado"
         titulo="Notas fiscais"
         acoes={
-          <button onClick={() => setLancando(true)} className="btn btn-primario">
+          <button
+            onClick={() =>
+              setLancando({ id: novoId(), conteudo: notaEmBranco(), guardado: false })
+            }
+            className="btn btn-primario"
+          >
             Lançar nota
           </button>
         }
       />
 
-      {feita && (
+      {aviso && (
         <Aviso
-          tom={feita.itens.every((i) => i.entrou) ? 'pago' : 'atencao'}
+          tom={aviso.tom}
           acao={
-            <button onClick={() => setFeita(null)} className="btn btn-sutil btn-p">
+            <button onClick={() => setAviso(null)} className="btn btn-sutil btn-p">
               Fechar
             </button>
           }
         >
-          {resumoDoLancamento(feita)}
-        </Aviso>
-      )}
-
-      {desfeita && (
-        <Aviso
-          tom="pago"
-          acao={
-            <button onClick={() => setDesfeita(null)} className="btn btn-sutil btn-p">
-              Fechar
-            </button>
-          }
-        >
-          {desfeita}
+          {aviso.texto}
         </Aviso>
       )}
 
       {notas.isError && <Aviso tom="erro">{mensagemErro(notas.error)}</Aviso>}
+      {rascunhos.isError && <Aviso tom="erro">{mensagemErro(rascunhos.error)}</Aviso>}
 
       {notas.isLoading ? (
         <Carregando />
-      ) : (notas.data ?? []).length === 0 ? (
+      ) : vazia ? (
         <Vazio titulo="Nenhuma nota lançada">Lance a primeira nota.</Vazio>
       ) : (
         <div className="lista-cartoes">
+          {(rascunhos.data ?? []).map((r) => {
+            const conteudo = { ...notaEmBranco(), ...r.dados };
+            const produtos = conteudo.itens.length;
+            return (
+              <button
+                key={r.id}
+                type="button"
+                onClick={() => setLancando({ id: r.id, conteudo, guardado: true })}
+                className="cartao-item block w-full text-left"
+              >
+                <div className="flex flex-wrap items-start justify-between gap-x-4 gap-y-1">
+                  <div className="min-w-0">
+                    <div className="font-semibold text-tinta-900">
+                      {conteudo.fornecedor?.nome ?? 'Sem fornecedor'}
+                    </div>
+                    <div className="num text-xs text-tinta-500">
+                      NF {conteudo.numeroNota || 'sem número'} · {produtos} produto
+                      {produtos === 1 ? '' : 's'} · salvo por {r.atualizadoPor}
+                    </div>
+                  </div>
+                  <div className="text-right">
+                    <div className="valor">{formatBRL(totalDasLinhas(conteudo.itens))}</div>
+                    <Selo pequeno tom="info">
+                      rascunho — não lançada
+                    </Selo>
+                  </div>
+                </div>
+              </button>
+            );
+          })}
           {(notas.data ?? []).map((n) => (
             <button
               key={n.id}
@@ -116,10 +162,27 @@ export function NotasDeCompra() {
 
       {lancando && (
         <LancarNota
-          onFechar={() => setLancando(false)}
+          key={lancando.id}
+          inicial={lancando.conteudo}
+          rascunho={{ id: lancando.id, guardado: lancando.guardado }}
+          onFechar={() => setLancando(null)}
           onLancada={(nota) => {
-            setLancando(false);
-            setFeita(nota);
+            setLancando(null);
+            setAviso({
+              tom: nota.itens.every((i) => i.entrou) ? 'pago' : 'atencao',
+              texto: resumoDoLancamento(nota),
+            });
+          }}
+        />
+      )}
+
+      {editando && (
+        <EditarParcelas
+          nota={editando}
+          onFechar={() => setEditando(null)}
+          onSalvas={() => {
+            setEditando(null);
+            setAviso({ tom: 'pago', texto: `Parcelas da nota ${editando.numeroNota} atualizadas.` });
           }}
         />
       )}
@@ -130,10 +193,17 @@ export function NotasDeCompra() {
           <DesfazerNota
             nota={aberta}
             onFechar={() => setAberta(null)}
+            onEditar={() => {
+              setAberta(null);
+              setAviso(null);
+              setEditando(aberta);
+            }}
             onDesfeita={() => {
               setAberta(null);
-              setFeita(null);
-              setDesfeita(`Nota ${aberta.numeroNota} desfeita: saiu do estoque e do IXC.`);
+              setAviso({
+                tom: 'pago',
+                texto: `Nota ${aberta.numeroNota} desfeita: saiu do estoque e do IXC.`,
+              });
             }}
           />
         </Janela>
@@ -285,10 +355,12 @@ export function DetalheDaNota({ nota }: { nota: NotaDeCompra }) {
 function DesfazerNota({
   nota,
   onFechar,
+  onEditar,
   onDesfeita,
 }: {
   nota: NotaDeCompra;
   onFechar: () => void;
+  onEditar: () => void;
   onDesfeita: () => void;
 }) {
   const qc = useQueryClient();
@@ -347,6 +419,11 @@ function DesfazerNota({
             <button type="button" onClick={onFechar} className="btn btn-neutro">
               Fechar
             </button>
+            {podeEditar(nota) && (
+              <button type="button" onClick={onEditar} className="btn btn-primario">
+                Editar parcelas
+              </button>
+            )}
           </>
         )}
       </div>
@@ -373,12 +450,6 @@ interface LinhaDeProduto {
 
 const ALMOX_LEMBRADO = 'almoxarifado.nota.almox';
 
-/** Quantidade × valor, em centavos — como o servidor fecha cada produto. */
-function totalDaLinha(l: LinhaDeProduto): number {
-  const q = lerQuantidade(l.quantidade);
-  return Number.isFinite(q) ? Math.round(q * Number(l.valorUnitario || 0) * 100) / 100 : 0;
-}
-
 function novaLinha(): LinhaDeProduto {
   return {
     chave: `${Date.now()}-${Math.random().toString(36).slice(2, 8)}`,
@@ -388,27 +459,34 @@ function novaLinha(): LinhaDeProduto {
   };
 }
 
+/**
+ * O formulário de lançar a nota. O que se digita fica guardado no rascunho.
+ */
 function LancarNota({
+  inicial,
+  rascunho,
   onFechar,
   onLancada,
 }: {
+  inicial: ConteudoDaNota;
+  /** Onde o rascunho mora, e se ele já existe no servidor. */
+  rascunho: { id: string; guardado: boolean };
   onFechar: () => void;
   onLancada: (nota: NotaDeCompra) => void;
 }) {
   const qc = useQueryClient();
-  const [fornecedor, setFornecedor] = useState<{ id: number; nome: string } | null>(null);
-  const [numeroNota, setNumeroNota] = useState('');
-  const [dataEmissao, setDataEmissao] = useState(hojeIso());
-  const [almoxId, setAlmoxId] = useState('');
-  const [linhas, setLinhas] = useState<LinhaDeProduto[]>(() => [novaLinha()]);
+  const [fornecedor, setFornecedor] = useState(inicial.fornecedor);
+  const [numeroNota, setNumeroNota] = useState(inicial.numeroNota);
+  const [dataEmissao, setDataEmissao] = useState(inicial.dataEmissao);
+  const [almoxId, setAlmoxId] = useState(inicial.almoxId);
+  const [linhas, setLinhas] = useState<LinhaDeProduto[]>(() =>
+    inicial.itens.length > 0
+      ? inicial.itens.map((i) => ({ ...novaLinha(), ...i }))
+      : [novaLinha()],
+  );
   /** A linha sendo preenchida; as outras ficam só na lista dos itens. */
-  const [aberta, setAberta] = useState(() => linhas[0].chave);
+  const [aberta, setAberta] = useState(() => linhas[linhas.length - 1].chave);
   const celular = useCelular();
-  /** Quantas parcelas: 0 = a nota não gera conta a pagar. */
-  const [quantas, setQuantas] = useState(1);
-  const [primeiroVencimento, setPrimeiroVencimento] = useState(hojeIso());
-  const [intervalo, setIntervalo] = useState<IntervaloDasParcelas>('mensal');
-  const [parcelas, setParcelas] = useState<Array<{ vencimento: string; valor: string }>>([]);
 
   const opcoes = useQuery({
     queryKey: ['almoxarifado', 'produtos', 'opcoes'],
@@ -437,20 +515,8 @@ function LancarNota({
     setAlmoxId(String(padrao.id));
   }, [almoxId, almoxarifados]);
 
-  const total = useMemo(
-    () => Math.round(linhas.reduce((s, l) => s + totalDaLinha(l), 0) * 100) / 100,
-    [linhas],
-  );
-
-  // As parcelas se refazem quando muda o que as define; o que se acertou à
-  // mão numa delas vale até lá.
-  useEffect(() => {
-    setParcelas(dividirEmParcelas(total, quantas, primeiroVencimento, intervalo));
-  }, [total, quantas, primeiroVencimento, intervalo]);
-
-  const somaDasParcelas =
-    Math.round(parcelas.reduce((s, p) => s + Number(p.valor || 0), 0) * 100) / 100;
-  const parcelasFecham = quantas === 0 || Math.abs(somaDasParcelas - total) < 0.005;
+  const total = useMemo(() => totalDasLinhas(linhas), [linhas]);
+  const pagamento = usePagamento(total, inicial);
 
   const linhasProntas = linhas.filter((l) => l.produto);
   const falta = !fornecedor
@@ -463,17 +529,30 @@ function LancarNota({
           ? 'Cada produto precisa da quantidade.'
           : linhasProntas.some((l) => l.valorUnitario === '')
             ? 'Cada produto precisa do valor.'
-            : quantas > 0 && !(total > 0)
-              ? 'Nota de valor zero não tem parcela: escolha "Sem conta a pagar".'
-              : !parcelasFecham
-                ? `As parcelas somam ${formatBRL(somaDasParcelas)}, e a nota, ${formatBRL(total)}.`
-                : quantas > 0 && parcelas.some((p) => !p.vencimento)
-                  ? 'Cada parcela precisa do vencimento.'
-                  : null;
+            : pagamento.falta;
+
+  const conteudo: ConteudoDaNota = {
+    fornecedor,
+    numeroNota,
+    dataEmissao,
+    almoxId,
+    itens: linhas.flatMap((l) =>
+      l.produto
+        ? [{ produto: l.produto, quantidade: l.quantidade, valorUnitario: l.valorUnitario }]
+        : [],
+    ),
+    quantas: pagamento.quantas,
+    primeiroVencimento: pagamento.primeiroVencimento,
+    intervalo: pagamento.intervalo,
+    parcelas: pagamento.parcelas,
+  };
+  const guarda = useRascunhoDaNota(rascunho, conteudo);
 
   const lancar = useMutation({
-    mutationFn: async () =>
-      (
+    mutationFn: async () => {
+      // O rascunho para de se regravar enquanto a nota vai para o IXC.
+      await guarda.pausar();
+      return (
         await api.post<NotaDeCompra>('/almoxarifado/notas', {
           fornecedorId: fornecedor!.id,
           fornecedorNome: fornecedor!.nome,
@@ -485,13 +564,13 @@ function LancarNota({
             quantidade: lerQuantidade(l.quantidade),
             valorUnitario: Number(l.valorUnitario),
           })),
-          parcelas:
-            quantas === 0
-              ? []
-              : parcelas.map((p) => ({ vencimento: p.vencimento, valor: Number(p.valor) })),
+          parcelas: pagamento.paraEnviar,
+          rascunhoId: rascunho.id,
         })
-      ).data,
+      ).data;
+    },
     onSuccess: (nota) => {
+      guarda.encerrar();
       try {
         localStorage.setItem(ALMOX_LEMBRADO, almoxId);
       } catch {
@@ -500,7 +579,13 @@ function LancarNota({
       void qc.invalidateQueries({ queryKey: ['almoxarifado'] });
       onLancada(nota);
     },
+    onError: () => guarda.retomar(),
   });
+
+  function descartar() {
+    if (!window.confirm('Descartar este rascunho? O que foi preenchido se perde.')) return;
+    void guarda.descartar().then(onFechar, () => undefined);
+  }
 
   function mudarLinha(chave: string, parte: Partial<LinhaDeProduto>) {
     setLinhas((atual) => atual.map((l) => (l.chave === chave ? { ...l, ...parte } : l)));
@@ -543,7 +628,12 @@ function LancarNota({
   );
 
   return (
-    <Janela titulo="Lançar nota fiscal" onFechar={onFechar} media>
+    <Janela
+      titulo="Lançar nota fiscal"
+      onFechar={onFechar}
+      guardaSozinha={!guarda.erro}
+      media
+    >
       <FormularioEmPassos>
       {/* No computador, o formulário à esquerda e o que já entrou à direita. */}
       <div className="md:grid md:grid-cols-[minmax(0,1fr)_19rem] md:items-start md:gap-5">
@@ -623,90 +713,7 @@ function LancarNota({
         </div>
 
         <div className="mt-5 grid max-w-2xl grid-cols-1 gap-3" data-passo="Pagamento">
-          <div>
-            <label className="rotulo" htmlFor="nota-parcelas">
-              Pagamento
-            </label>
-            <select
-              id="nota-parcelas"
-              value={quantas}
-              onChange={(e) => setQuantas(Number(e.target.value))}
-              className="campo"
-            >
-              <option value={0}>Sem conta a pagar</option>
-              <option value={1}>1 parcela</option>
-              {Array.from({ length: 11 }, (_, i) => i + 2).map((n) => (
-                <option key={n} value={n}>
-                  {n} parcelas
-                </option>
-              ))}
-            </select>
-          </div>
-
-          {quantas > 0 && (
-            <div>
-              <label className="rotulo" htmlFor="nota-vencimento">
-                {quantas === 1 ? 'Vencimento' : 'Vencimento da primeira'}
-              </label>
-              <CampoDeData
-                id="nota-vencimento"
-                valor={primeiroVencimento}
-                onChange={(v) => v && setPrimeiroVencimento(v)}
-              />
-            </div>
-          )}
-
-          {quantas > 1 && (
-            <div>
-              <label className="rotulo" htmlFor="nota-intervalo">
-                As outras vencem
-              </label>
-              <select
-                id="nota-intervalo"
-                value={intervalo}
-                onChange={(e) => setIntervalo(e.target.value as IntervaloDasParcelas)}
-                className="campo"
-              >
-                <option value="mensal">
-                  Todo dia {Number(primeiroVencimento.slice(8, 10))} de cada mês
-                </option>
-                <option value="30">De 30 em 30 dias</option>
-                <option value="15">De 15 em 15 dias</option>
-              </select>
-            </div>
-          )}
-
-          {quantas > 1 && parcelas.length > 0 && (
-            <div>
-              <div className="rotulo">Parcelas</div>
-              <div className="space-y-2">
-                {parcelas.map((p, n) => (
-                  <div key={n} className="flex items-center gap-2">
-                    <span className="num w-10 shrink-0 text-xs text-tinta-500">
-                      {n + 1}/{parcelas.length}
-                    </span>
-                    <CampoDeData
-                      valor={p.vencimento}
-                      onChange={(v) =>
-                        v &&
-                        setParcelas((atual) =>
-                          atual.map((x, i) => (i === n ? { ...x, vencimento: v } : x)),
-                        )
-                      }
-                    />
-                    <CampoDinheiro
-                      valor={p.valor}
-                      onChange={(v) =>
-                        // As de baixo se refazem para fechar a nota; as de cima ficam.
-                        setParcelas((atual) => ajustarAbaixo(atual, n, v, total))
-                      }
-                      className="campo num w-32 shrink-0"
-                    />
-                  </div>
-                ))}
-              </div>
-            </div>
-          )}
+          <CamposDoPagamento pagamento={pagamento} podeSemConta />
         </div>
         </div>
         {!celular && <aside className="md:sticky md:top-0">{itens}</aside>}
@@ -722,9 +729,26 @@ function LancarNota({
           className="mt-5 flex flex-wrap items-center justify-end gap-2 border-t border-tinta-200 pt-4"
           data-passo-falta={falta ?? undefined}
         >
-          {falta && <span className="mr-auto text-xs text-tinta-500">{falta}</span>}
+          <div className="mr-auto text-xs text-tinta-500">
+            {falta && <div>{falta}</div>}
+            {guarda.erro ? (
+              <div className="text-rose-600">O rascunho não foi guardado: {guarda.erro}</div>
+            ) : (
+              temOQueGuardar(conteudo) && <div>Se fechar sem lançar, fica como rascunho.</div>
+            )}
+          </div>
+          {(rascunho.guardado || temOQueGuardar(conteudo)) && (
+            <button
+              type="button"
+              onClick={descartar}
+              disabled={lancar.isPending}
+              className="btn btn-alerta"
+            >
+              Descartar
+            </button>
+          )}
           <button type="button" onClick={onFechar} className="btn btn-neutro">
-            Cancelar
+            Fechar
           </button>
           <button
             type="button"
@@ -736,6 +760,235 @@ function LancarNota({
           </button>
         </div>
       </FormularioEmPassos>
+    </Janela>
+  );
+}
+
+/**
+ * As parcelas de uma nota, no lançamento e na edição. Elas se refazem quando
+ * muda o que as define; o que se acertou à mão numa delas vale até lá —
+ * inclusive o que veio do rascunho ou da nota já lançada.
+ */
+function usePagamento(total: number, inicial: PagamentoDaNota) {
+  const [quantas, setQuantas] = useState(inicial.quantas);
+  const [primeiroVencimento, setPrimeiroVencimento] = useState(inicial.primeiroVencimento);
+  const [intervalo, setIntervalo] = useState<IntervaloDasParcelas>(inicial.intervalo);
+  const [parcelas, setParcelas] = useState(inicial.parcelas);
+
+  const define = `${total}|${quantas}|${primeiroVencimento}|${intervalo}`;
+  const feitasDe = useRef<string | null>(null);
+  if (feitasDe.current === null) {
+    feitasDe.current = inicial.parcelas.length > 0 ? define : '';
+  }
+  useEffect(() => {
+    if (feitasDe.current === define) return;
+    feitasDe.current = define;
+    setParcelas(dividirEmParcelas(total, quantas, primeiroVencimento, intervalo));
+  }, [define, total, quantas, primeiroVencimento, intervalo]);
+
+  const soma = Math.round(parcelas.reduce((s, p) => s + Number(p.valor || 0), 0) * 100) / 100;
+  const falta =
+    quantas === 0
+      ? null
+      : !(total > 0)
+        ? 'Nota de valor zero não tem parcela: escolha "Sem conta a pagar".'
+        : Math.abs(soma - total) >= 0.005
+          ? `As parcelas somam ${formatBRL(soma)}, e a nota, ${formatBRL(total)}.`
+          : parcelas.some((p) => !p.vencimento)
+            ? 'Cada parcela precisa do vencimento.'
+            : null;
+
+  return {
+    total,
+    quantas,
+    setQuantas,
+    primeiroVencimento,
+    setPrimeiroVencimento,
+    intervalo,
+    setIntervalo,
+    parcelas,
+    setParcelas,
+    falta,
+    /** Como vão ao servidor. */
+    paraEnviar:
+      quantas === 0
+        ? []
+        : parcelas.map((p) => ({ vencimento: p.vencimento, valor: Number(p.valor) })),
+  };
+}
+
+function CamposDoPagamento({
+  pagamento,
+  podeSemConta = false,
+}: {
+  pagamento: ReturnType<typeof usePagamento>;
+  /** Só no lançamento: depois, quem diz que não há conta é o financeiro. */
+  podeSemConta?: boolean;
+}) {
+  const {
+    total,
+    quantas,
+    setQuantas,
+    primeiroVencimento,
+    setPrimeiroVencimento,
+    intervalo,
+    setIntervalo,
+    parcelas,
+    setParcelas,
+  } = pagamento;
+  return (
+    <>
+      <div>
+        <label className="rotulo" htmlFor="nota-parcelas">
+          Pagamento
+        </label>
+        <select
+          id="nota-parcelas"
+          value={quantas}
+          onChange={(e) => setQuantas(Number(e.target.value))}
+          className="campo"
+        >
+          {podeSemConta && <option value={0}>Sem conta a pagar</option>}
+          <option value={1}>1 parcela</option>
+          {Array.from({ length: Math.max(11, quantas - 1) }, (_, i) => i + 2).map((n) => (
+            <option key={n} value={n}>
+              {n} parcelas
+            </option>
+          ))}
+        </select>
+      </div>
+
+      {quantas > 0 && (
+        <div>
+          <label className="rotulo" htmlFor="nota-vencimento">
+            {quantas === 1 ? 'Vencimento' : 'Vencimento da primeira'}
+          </label>
+          <CampoDeData
+            id="nota-vencimento"
+            valor={primeiroVencimento}
+            onChange={(v) => v && setPrimeiroVencimento(v)}
+          />
+        </div>
+      )}
+
+      {quantas > 1 && (
+        <div>
+          <label className="rotulo" htmlFor="nota-intervalo">
+            As outras vencem
+          </label>
+          <select
+            id="nota-intervalo"
+            value={intervalo}
+            onChange={(e) => setIntervalo(e.target.value as IntervaloDasParcelas)}
+            className="campo"
+          >
+            <option value="mensal">
+              Todo dia {Number(primeiroVencimento.slice(8, 10))} de cada mês
+            </option>
+            <option value="30">De 30 em 30 dias</option>
+            <option value="15">De 15 em 15 dias</option>
+          </select>
+        </div>
+      )}
+
+      {quantas > 1 && parcelas.length > 0 && (
+        <div>
+          <div className="rotulo">Parcelas</div>
+          <div className="space-y-2">
+            {parcelas.map((p, n) => (
+              <div key={n} className="flex items-center gap-2">
+                <span className="num w-10 shrink-0 text-xs text-tinta-500">
+                  {n + 1}/{parcelas.length}
+                </span>
+                <CampoDeData
+                  valor={p.vencimento}
+                  onChange={(v) =>
+                    v &&
+                    setParcelas((atual) =>
+                      atual.map((x, i) => (i === n ? { ...x, vencimento: v } : x)),
+                    )
+                  }
+                />
+                <CampoDinheiro
+                  valor={p.valor}
+                  onChange={(v) =>
+                    // As de baixo se refazem para fechar a nota; as de cima ficam.
+                    setParcelas((atual) => ajustarAbaixo(atual, n, v, total))
+                  }
+                  className="campo num w-32 shrink-0"
+                />
+              </div>
+            ))}
+          </div>
+        </div>
+      )}
+    </>
+  );
+}
+
+/**
+ * Datas, valores e quantas parcelas de uma nota que ainda aguarda o
+ * financeiro. A compra que já está no IXC não é tocada.
+ */
+function EditarParcelas({
+  nota,
+  onFechar,
+  onSalvas,
+}: {
+  nota: NotaDeCompra;
+  onFechar: () => void;
+  onSalvas: () => void;
+}) {
+  const qc = useQueryClient();
+  const pagamento = usePagamento(nota.valorTotal, pagamentoDaNota(nota));
+
+  const salvar = useMutation({
+    mutationFn: async () =>
+      api.put(`/almoxarifado/notas/${nota.id}/parcelas`, { parcelas: pagamento.paraEnviar }),
+    onSuccess: () => {
+      void qc.invalidateQueries({ queryKey: ['almoxarifado', 'notas'] });
+      void qc.invalidateQueries({ queryKey: ['notas-de-compra'] });
+      onSalvas();
+    },
+    // O financeiro pode ter decidido a nota nesse meio tempo: a lista relê.
+    onError: () => void qc.invalidateQueries({ queryKey: ['almoxarifado', 'notas'] }),
+  });
+
+  return (
+    <Janela titulo={`Parcelas da NF ${nota.numeroNota}`} onFechar={onFechar}>
+      <div className="flex flex-wrap items-baseline justify-between gap-x-4 text-sm">
+        <span className="font-semibold text-tinta-900">{nota.fornecedor.nome}</span>
+        <span className="text-tinta-600">
+          Total da nota <strong className="valor">{formatBRL(nota.valorTotal)}</strong>
+        </span>
+      </div>
+
+      <div className="mt-4 grid grid-cols-1 gap-3">
+        <CamposDoPagamento pagamento={pagamento} />
+      </div>
+
+      {salvar.isError && (
+        <div className="mt-4">
+          <Aviso tom="erro">{mensagemErro(salvar.error)}</Aviso>
+        </div>
+      )}
+
+      <div className="mt-5 flex flex-wrap items-center justify-end gap-2 border-t border-tinta-200 pt-4">
+        {pagamento.falta && (
+          <span className="mr-auto text-xs text-tinta-500">{pagamento.falta}</span>
+        )}
+        <button type="button" onClick={onFechar} className="btn btn-neutro">
+          Cancelar
+        </button>
+        <button
+          type="button"
+          onClick={() => salvar.mutate()}
+          disabled={!!pagamento.falta || salvar.isPending}
+          className="btn btn-primario"
+        >
+          {salvar.isPending ? 'Salvando…' : 'Salvar parcelas'}
+        </button>
+      </div>
     </Janela>
   );
 }
