@@ -156,11 +156,20 @@ export interface AppParaInstalar {
   motivos: string[];
   /**
    * Por que o app é obrigatório, quando é (o SAC: "o cliente precisa dele para
-   * pagar"). Aí não instalar só vale com um dos `motivos`, sem "outro motivo".
+   * pagar"). Aí "não quis" não vale — nem escrito no "outro motivo" (`ehNaoQuis`).
    */
   obrigatorio: string | null;
   /** Os motivos de não instalar que também pedem a foto do app (o "já tinha"). */
   motivosComFoto: string[];
+}
+
+/**
+ * O motivo é "o cliente não quis", com essas palavras ou não ("cliente nao
+ * quis instalar")? Não vale para o app obrigatório — a mesma regra de
+ * `ehNaoQuis` na API.
+ */
+export function ehNaoQuis(motivo: string): boolean {
+  return /\bn[aã]o\s+quis\b/i.test(motivo);
 }
 
 /** O que o técnico disse de um app: instalou, ou por que não. */

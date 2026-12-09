@@ -729,9 +729,9 @@ export interface AppDaLista {
   /** Os motivos de sempre para não instalar — os botões da janela. */
   motivos: readonly string[];
   /**
-   * Por que o app é obrigatório, quando é. Aí não instalar só vale com um dos
-   * `motivos` — nada de "não quis", nada de motivo escrito à mão. Null: o
-   * técnico pode escrever outro motivo.
+   * Por que o app é obrigatório, quando é. Aí "não quis" não vale para não
+   * instalar — nem o botão, nem escrito à mão no "outro motivo" (ver
+   * `ehNaoQuis`). Null: qualquer motivo vale.
    */
   obrigatorio: string | null;
   /**
@@ -747,7 +747,9 @@ export interface AppDaLista {
  * obrigatória; não instalou, diz por quê, e a foto é opcional.
  *
  * O SAC é obrigatório (pedido de 04/12/2026): o cliente precisa dele para
- * pagar. Sem instalar, só se ele já tinha, ou se o aparelho dele não aceita.
+ * pagar, e "não quis" não vale. Sem instalar, só se ele já tinha, se o aparelho
+ * dele não aceita, ou com outro motivo, escrito pelo técnico (pedido de
+ * 09/12/2026).
  *
  * "O cliente já tinha" pede a foto do app, nos dois (pedido de 04/12/2026): é
  * a prova de que ele já está no aparelho do cliente.
@@ -779,6 +781,14 @@ export function ehCodigoDeApp(v: unknown): v is CodigoDoApp {
 
 export function nomeDoApp(codigo: CodigoDoApp): string {
   return APPS_DA_FINALIZACAO.find((a) => a.codigo === codigo)?.nome ?? codigo;
+}
+
+/**
+ * O motivo é "o cliente não quis", com essas palavras ou não ("cliente nao
+ * quis instalar")? É o que não vale para o app obrigatório.
+ */
+export function ehNaoQuis(motivo: string | null | undefined): boolean {
+  return /\bn[aã]o\s+quis\b/i.test(motivo ?? '');
 }
 
 /** O motivo como se compara com a lista: sem espaço nas pontas, sem o ponto final. */

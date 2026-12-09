@@ -15,6 +15,7 @@ import {
   ehAssinatura,
   ehFotoDeApp,
   ehFotoDoApp,
+  ehNaoQuis,
   identificacaoDaPeca,
   quantidadeComUnidade,
   quemAssinou,
@@ -561,10 +562,10 @@ interface RespostaDoApp {
   motivo: string;
 }
 
-/** O motivo de não instalar vale? No app obrigatório (o SAC), só um dos da lista dele. */
+/** O motivo de não instalar vale? No app obrigatório (o SAC), "não quis" não vale. */
 function motivoValido(app: AppParaInstalar, motivo: string): boolean {
   const m = motivo.trim();
-  return m.length >= 3 && (!app.obrigatorio || app.motivos.includes(m));
+  return m.length >= 3 && !(app.obrigatorio && ehNaoQuis(m));
 }
 
 /** A resposta pede a foto do app? Instalado, sempre; não instalado, no "já tinha" (`motivosComFoto`). */
@@ -713,7 +714,7 @@ function PassoDosApps({
  * cliente já tinha", que a pede: ela mostra o app no aparelho do cliente.
  *
  * O app obrigatório (o SAC, que o cliente precisa para pagar) diz isso no
- * alto, e só aceita os motivos dele — sem "não quis", sem "outro motivo".
+ * alto, e não tem o "não quis": nem o botão, nem escrito no "outro motivo".
  */
 function JanelaDoApp({
   osId,
@@ -734,11 +735,8 @@ function JanelaDoApp({
   const qc = useQueryClient();
   const [instalado, setInstalado] = useState<boolean | null>(resposta?.instalado ?? null);
   const motivoConhecido = !resposta?.motivo || app.motivos.includes(resposta.motivo);
-  // No obrigatório não há "outro": o motivo de antes que não é da lista volta em branco.
-  const [escolha, setEscolha] = useState(
-    motivoConhecido ? (resposta?.motivo ?? '') : app.obrigatorio ? '' : 'outro',
-  );
-  const [outro, setOutro] = useState(motivoConhecido || app.obrigatorio ? '' : (resposta?.motivo ?? ''));
+  const [escolha, setEscolha] = useState(motivoConhecido ? (resposta?.motivo ?? '') : 'outro');
+  const [outro, setOutro] = useState(motivoConhecido ? '' : (resposta?.motivo ?? ''));
   const [preparando, setPreparando] = useState(false);
   const [erroDaFoto, setErroDaFoto] = useState<string | null>(null);
   const motivo = (escolha === 'outro' ? outro : escolha).trim();
@@ -782,8 +780,8 @@ function JanelaDoApp({
       <div className="space-y-4">
         {app.obrigatorio && (
           <p className="rounded-lg bg-amber-50 px-3 py-2 text-[13px] text-amber-900 dark:bg-amber-500/10 dark:text-amber-200">
-            <strong>O {app.nome} é obrigatório:</strong> {app.obrigatorio}. Só fica sem instalar se{' '}
-            {app.motivos.map((m) => m.charAt(0).toLowerCase() + m.slice(1)).join(' ou ')}.
+            <strong>O {app.nome} é obrigatório:</strong> {app.obrigatorio}. O cliente não querer não é
+            motivo para deixar sem instalar.
           </p>
         )}
         <div>
@@ -815,7 +813,7 @@ function JanelaDoApp({
         {instalado === false && (
           <fieldset className="space-y-2">
             <legend className="rotulo">Por que não instalou</legend>
-            {(app.obrigatorio ? app.motivos : [...app.motivos, 'outro']).map((m) => (
+            {[...app.motivos, 'outro'].map((m) => (
               <label key={m} className="flex items-center gap-2 text-[14px] text-tinta-700">
                 <input type="radio" name={`sem-app-${app.codigo}`} checked={escolha === m} onChange={() => setEscolha(m)} />
                 {m === 'outro' ? 'Outro motivo' : m}
@@ -829,6 +827,11 @@ function JanelaDoApp({
                 className="campo"
                 aria-label="Outro motivo"
               />
+            )}
+            {escolha === 'outro' && app.obrigatorio && ehNaoQuis(outro) && (
+              <p className="text-[12px] text-rose-600 dark:text-rose-300">
+                O {app.nome} é obrigatório: "não quis" não vale. Instale, ou diga outro motivo.
+              </p>
             )}
           </fieldset>
         )}

@@ -11,8 +11,8 @@
 import {
   APPS_DA_FINALIZACAO,
   appPedeFoto,
+  ehNaoQuis,
   motivoComparavel,
-  type AppDaLista,
   type AppNaFinalizacao,
   type AssuntoDoIxc,
   type CodigoDoApp,
@@ -296,26 +296,24 @@ function inicioNaTela(d: Date): string {
 /**
  * O passo "Apps" está completo? Cada app da lista respondido: instalado, com a
  * foto dele na OS; ou não instalado, com o motivo (a foto, aí, é opcional —
- * menos no "já tinha", que a pede). O app obrigatório (o SAC) só fica sem
- * instalar com um dos motivos dele.
+ * menos no "já tinha", que a pede). O app obrigatório (o SAC) não fica sem
+ * instalar porque o cliente não quis.
  */
 export function motivoDosApps(
   apps: AppNaFinalizacao[],
   fotosDosApps: ReadonlySet<CodigoDoApp>,
 ): string | null {
-  for (const { codigo, nome, ...regra } of APPS_DA_FINALIZACAO) {
-    // Os motivos e a obrigatoriedade, sem o tipo exato de cada app da lista.
-    const app: Pick<AppDaLista, 'motivos' | 'obrigatorio'> = regra;
+  for (const { codigo, nome, obrigatorio } of APPS_DA_FINALIZACAO) {
     const resposta = apps.find((a) => a.app === codigo);
     if (!resposta) return `Diga se instalou o app ${nome}, no passo dos apps.`;
     const motivo = motivoComparavel(resposta.motivo);
     if (!resposta.instalado && motivo.length < 3) {
       return `Diga por que o app ${nome} não foi instalado, no passo dos apps.`;
     }
-    if (!resposta.instalado && app.obrigatorio && !app.motivos.includes(motivo)) {
+    if (!resposta.instalado && obrigatorio && ehNaoQuis(motivo)) {
       return (
-        `O app ${nome} é obrigatório: ${app.obrigatorio}. Sem instalar, só se ` +
-        `${app.motivos.map((m) => `"${m}"`).join(' ou ')}. Instale e tire a foto, no passo dos apps.`
+        `O app ${nome} é obrigatório: ${obrigatorio}. "O cliente não quis" não é motivo para ` +
+        'deixar sem instalar. Instale e tire a foto, no passo dos apps.'
       );
     }
     if (appPedeFoto(resposta) && !fotosDosApps.has(codigo)) {
