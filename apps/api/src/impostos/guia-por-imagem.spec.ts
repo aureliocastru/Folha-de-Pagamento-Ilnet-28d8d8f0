@@ -253,6 +253,12 @@ describe('o FGTS lido da imagem', () => {
     expect(lerGuia(textoDaImagem(texto, [PIX])).vencimento).toBe('2026-09-18');
   });
 
+  it('o dia partido em dois algarismos é o mesmo dia', () => {
+    // Assim o OCR leu a guia de novembro/2026: "1 8 / 12 / 2026".
+    const texto = OCR_FGTS.replace('Empregador 18/09/2026', 'Empregador 1 8 / 0 9 / 2026');
+    expect(lerGuia(textoDaImagem(texto, [PIX])).vencimento).toBe('2026-09-18');
+  });
+
   it('sem o QR Code decodificado, fica sem PIX — e não com o do OCR', () => {
     expect(lerGuia(textoDaImagem(OCR_FGTS, [])).pagamento).toBeNull();
   });

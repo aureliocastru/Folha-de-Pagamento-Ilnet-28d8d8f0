@@ -675,10 +675,11 @@ function competenciaPorExtenso(texto: string): string {
  * até" é a mais tarde das duas: é até ela que vale o total impresso, com multa.
  *
  * O OCR às vezes separa as barras da data — "20 / 10 / 2026" na guia do FGTS
- * de setembro/2026 —, e a data com espaços é a mesma data.
+ * de setembro/2026 —, e às vezes parte o dia em dois algarismos — "1 8 / 12 /
+ * 2026" na de novembro/2026. A data com espaços é a mesma data.
  */
 function vencimento(texto: string, competencia: string): string {
-  const data = String.raw`\d{2}\s*\/\s*\d{2}\s*\/\s*\d{4}`;
+  const data = String.raw`\b\d ?\d\s*\/\s*\d ?\d\s*\/\s*\d{4}`;
   const rodape = new RegExp(String.raw`Pagar até:\s*(${data})`).exec(texto)?.[1];
   const quadro = /Pagar este documento até([^\n]*\n?){3}/.exec(texto)?.[0] ?? '';
   const doQuadro = (quadro.match(new RegExp(data, 'g')) ?? []).map(isoDe).sort().reverse();
