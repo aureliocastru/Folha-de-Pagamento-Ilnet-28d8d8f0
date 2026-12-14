@@ -20,6 +20,20 @@ export function ehCategoriaDeImplementos(
 }
 
 /**
+ * A categoria é a de indicação? Pelo nome ou pelo da mãe, sem acento. A conta
+ * de indicação ganha o recibo com link de assinatura e conta como venda.
+ */
+export function ehCategoriaDeIndicacao(
+  categorias: CategoriaDespesa[] | undefined,
+  id: string,
+): boolean {
+  if (!id) return false;
+  const c = categorias?.find((x) => x.id === id);
+  if (!c) return false;
+  return [c.nome, c.pai?.nome].some((n) => !!n && semAcento(n).includes('indicac'));
+}
+
+/**
  * O título já diz com o que se gastou?
  *
  * A fatura do cartão responde pelas compras de dentro, e não por uma etiqueta

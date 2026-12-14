@@ -5,6 +5,7 @@ import {
   leitorDeCodigoSuportado,
 } from '../../components/LeitorDeCodigo';
 import { useAssistente } from '../../components/Assistente';
+import { ReciboDaIndicacao } from '../../components/ReciboDaIndicacao';
 import { SeletorDeCategoria } from '../../components/SeletorDeCategoria';
 import { ehCategoriaDeImplementos } from '../../lib/categorias';
 import { SeletorDeConta } from '../../components/SeletorDeConta';
@@ -140,6 +141,8 @@ export interface DespesaLancada {
   conta: { id: string; idFnApagarIxc: number | null; status: string };
   contas: Array<{ id: string; idFnApagarIxc: number | null }>;
   avisoCategoria: string | null;
+  /** A conta é de indicação: o recibo nasceu, com o link para assinar. */
+  indicacao?: { token: string } | null;
   /** Null quando o lançamento não pediu para já sair pago. */
   baixa: {
     pagas: number;
@@ -346,6 +349,8 @@ export function NovaDespesa({
   const [taxaAdmin, setTaxaAdmin] = useState('');
   const [reajusteAnual, setReajusteAnual] = useState('');
   const [lancada, setLancada] = useState<DespesaLancada | null>(null);
+  /** A janela do recibo da indicação, aberta sobre a tela de pronto. */
+  const [reciboAberto, setReciboAberto] = useState(false);
   /** As notas que vão junto: arquivos escolhidos ou prints colados. */
   const [notas, setNotas] = useState<ArquivoDaNota[]>([]);
   /**
@@ -674,6 +679,8 @@ export function NovaDespesa({
     },
     onSuccess: (data) => {
       setLancada(data);
+      // Indicação: o link de assinatura já abre, que é o passo seguinte.
+      if (data.indicacao) setReciboAberto(true);
       // Quem abriu a tela precisa saber por quanto a conta saiu: numa parcela
       // antecipada, é esse valor — o do boleto com desconto — que fica
       // registrado como o que se pagou por ela.
@@ -1399,10 +1406,30 @@ export function NovaDespesa({
               {lancada.avisoCategoria}
             </p>
           )}
-          <button onClick={onFechar} className="btn btn-primario mt-6">
-            Voltar para a lista
-          </button>
+          {lancada.indicacao && lancada.conta.idFnApagarIxc ? (
+            <div className="mt-6 flex flex-col items-center gap-2">
+              <button
+                onClick={() => setReciboAberto(true)}
+                className="btn btn-primario"
+              >
+                Link de assinatura da indicação
+              </button>
+              <button onClick={onFechar} className="btn btn-neutro">
+                Voltar para a lista
+              </button>
+            </div>
+          ) : (
+            <button onClick={onFechar} className="btn btn-primario mt-6">
+              Voltar para a lista
+            </button>
+          )}
         </div>
+        {reciboAberto && lancada.conta.idFnApagarIxc && (
+          <ReciboDaIndicacao
+            idFnApagar={lancada.conta.idFnApagarIxc}
+            onFechar={() => setReciboAberto(false)}
+          />
+        )}
       </Janela>
     );
   }

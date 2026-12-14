@@ -18,7 +18,7 @@ import type { ModoAssinatura, ReciboPublico } from '../lib/types';
  * texto grande, um campo só, um botão só, e o que está sendo assinado à vista
  * o tempo todo — ninguém assina o que não consegue ler.
  */
-export function Assinar() {
+export function Assinar({ base = '/assinaturas' }: { base?: string } = {}) {
   const { token = '' } = useParams();
   const queryClient = useQueryClient();
   const controle = useRef<AssinaturaCanvasRef>(null);
@@ -28,9 +28,9 @@ export function Assinar() {
   const [erro, setErro] = useState<string | null>(null);
 
   const recibo = useQuery({
-    queryKey: ['assinatura', token],
+    queryKey: ['assinatura', base, token],
     queryFn: async () =>
-      (await api.get<ReciboPublico>(`/assinaturas/${token}`)).data,
+      (await api.get<ReciboPublico>(`${base}/${token}`)).data,
     retry: false,
   });
 
@@ -39,7 +39,7 @@ export function Assinar() {
       const assinatura = controle.current?.exportar();
       if (!assinatura) throw new Error('Assine no quadro antes de confirmar.');
       return (
-        await api.post<ReciboPublico>(`/assinaturas/${token}`, {
+        await api.post<ReciboPublico>(`${base}/${token}`, {
           assinatura,
           modo,
           ...(nome.trim() ? { nome: nome.trim() } : {}),
@@ -47,7 +47,7 @@ export function Assinar() {
       ).data;
     },
     onSuccess: (dados) => {
-      queryClient.setQueryData(['assinatura', token], dados);
+      queryClient.setQueryData(['assinatura', base, token], dados);
       setErro(null);
     },
     onError: (e) => setErro(mensagemErro(e)),
@@ -153,7 +153,7 @@ export function Assinar() {
       <div className="text-center">
         <div className="eyebrow">{r.quemPaga.nome}</div>
         <h1 className="mt-1 font-display text-xl font-semibold text-tinta-900">
-          Recibo de pagamento
+          {r.tipo === 'INDICACAO' ? 'Recibo de indicação' : 'Recibo de pagamento'}
         </h1>
         <p className="mt-1.5 text-sm text-tinta-500">
           Confira o que está escrito e assine abaixo.
@@ -165,7 +165,11 @@ export function Assinar() {
         <div className="valor mt-1 text-4xl text-brand-700 dark:text-brand-200">
           {formatBRL(r.valor)}
         </div>
-        <div className="mt-1 text-sm text-tinta-600">em dinheiro, em mãos</div>
+        <div className="mt-1 text-sm text-tinta-600">
+          {r.tipo === 'INDICACAO'
+            ? (r.comoRecebeu ?? 'pela indicação')
+            : 'em dinheiro, em mãos'}
+        </div>
       </div>
 
       <Resumo recibo={r} />
@@ -253,7 +257,9 @@ export function Assinar() {
 
       <p className="mt-4 text-center text-xs leading-relaxed text-tinta-400">
         Ao confirmar, você declara ter recebido {formatBRL(r.valor)} de{' '}
-        {r.quemPaga.nome} pelo serviço acima, dando plena quitação.
+        {r.quemPaga.nome}{' '}
+        {r.tipo === 'INDICACAO' ? 'pela indicação acima' : 'pelo serviço acima'}, dando
+        plena quitação.
       </p>
     </Moldura>
   );
@@ -263,11 +269,17 @@ export function Assinar() {
 function Resumo({ recibo }: { recibo: ReciboPublico }) {
   return (
     <dl className="mt-5 space-y-3 rounded-2xl border border-tinta-100 bg-papel p-4 text-sm">
-      <Linha rotulo="Serviço" valor={recibo.descricao} />
+      <Linha
+        rotulo={recibo.tipo === 'INDICACAO' ? 'Referente a' : 'Serviço'}
+        valor={recibo.descricao}
+      />
       {recibo.detalhamento && (
         <Linha rotulo="Composição" valor={recibo.detalhamento} />
       )}
-      <Linha rotulo="Data do serviço" valor={formatData(recibo.data)} />
+      <Linha
+        rotulo={recibo.tipo === 'INDICACAO' ? 'Data do pagamento' : 'Data do serviço'}
+        valor={formatData(recibo.data)}
+      />
       <Linha rotulo="Quem pagou" valor={recibo.quemPaga.nome} />
       {recibo.quemPaga.cnpj && (
         <Linha rotulo="CNPJ" valor={recibo.quemPaga.cnpj} />

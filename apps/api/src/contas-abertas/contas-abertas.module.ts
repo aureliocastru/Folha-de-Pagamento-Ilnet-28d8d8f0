@@ -1,5 +1,6 @@
 import { Module } from '@nestjs/common';
 import { FinanceiroModule } from '../financeiro/financeiro.module';
+import { IndicacoesModule } from '../indicacoes/indicacoes.module';
 import { IxcModule } from '../ixc/ixc.module';
 import { ModobankModule } from '../modobank/modobank.module';
 import { UsuariosModule } from '../usuarios/usuarios.module';
@@ -41,7 +42,13 @@ import { RevisoesService } from './revisoes.service';
   // frota precisa saber que login já é um funcionário, para não repeti-lo.
   //
   // O ModoBank, para pagar boleto e Pix direto na API do banco.
-  imports: [IxcModule, FinanceiroModule, UsuariosModule, ModobankModule],
+  imports: [
+    IxcModule,
+    FinanceiroModule,
+    UsuariosModule,
+    ModobankModule,
+    IndicacoesModule,
+  ],
   controllers: [
     ContasAbertasController,
     CategoriasController,

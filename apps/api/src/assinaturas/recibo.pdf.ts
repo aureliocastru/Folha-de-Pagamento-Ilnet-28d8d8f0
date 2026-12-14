@@ -27,6 +27,11 @@ export interface DadosDoRecibo {
   modo: ModoAssinatura;
   ip: string | null;
   userAgent: string | null;
+  /**
+   * Recibo de indicação: o dinheiro não foi em mãos nem por serviço prestado —
+   * foi o pagamento de quem indicou um cliente, pelo meio que saiu no IXC.
+   */
+  indicacao?: { comoRecebeu: string | null };
 }
 
 const MARGEM = 56;
@@ -104,8 +109,11 @@ function desenhar(doc: PDFKit.PDFDocument, d: DadosDoRecibo): void {
     `Recebi de ${d.quemPaga.nome}` +
     (d.quemPaga.cnpj ? `, inscrita no CNPJ sob o nº ${d.quemPaga.cnpj},` : ',') +
     ` a importância de ${formatValorBR(d.valor)} (${valorPorExtenso(d.valor)}), ` +
-    `em dinheiro e em mãos, referente a ${d.descricao.trim()}, ` +
-    `pelo serviço prestado em ${formatarData(d.dataDiaria)}, ` +
+    (d.indicacao
+      ? `${d.indicacao.comoRecebeu ?? 'em pagamento'}, referente a ${d.descricao.trim()}, ` +
+        `paga em ${formatarData(d.dataDiaria)}, `
+      : `em dinheiro e em mãos, referente a ${d.descricao.trim()}, ` +
+        `pelo serviço prestado em ${formatarData(d.dataDiaria)}, `) +
     'dando plena, geral e irrevogável quitação pelo valor recebido.';
 
   doc.text(quitacao, { align: 'justify', lineGap: 3.5 });
@@ -124,7 +132,11 @@ function desenhar(doc: PDFKit.PDFDocument, d: DadosDoRecibo): void {
   if (d.quemRecebe.cpfCnpj) {
     linhaDeDado(doc, 'CPF/CNPJ', d.quemRecebe.cpfCnpj);
   }
-  linhaDeDado(doc, 'Data do serviço', formatarData(d.dataDiaria));
+  linhaDeDado(
+    doc,
+    d.indicacao ? 'Data do pagamento' : 'Data do serviço',
+    formatarData(d.dataDiaria),
+  );
 
   // --- A assinatura ---
   doc.moveDown(2.4);

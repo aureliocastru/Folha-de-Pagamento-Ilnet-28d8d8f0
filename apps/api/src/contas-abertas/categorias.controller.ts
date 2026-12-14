@@ -15,6 +15,7 @@ import {
 import { UserRole } from '@prisma/client';
 import type { Request } from 'express';
 import { Roles } from '../auth/roles.decorator';
+import { IndicacoesService } from '../indicacoes/indicacoes.service';
 import { CategoriasService } from './categorias.service';
 import {
   AtualizarCategoriaDto,
@@ -30,7 +31,11 @@ function usuarioId(req: Request): string | undefined {
 /** O cadastro de "com o que a empresa gasta" e a etiqueta de cada débito. */
 @Controller()
 export class CategoriasController {
-  constructor(private readonly service: CategoriasService) {}
+  constructor(
+    private readonly service: CategoriasService,
+    // Etiquetada como indicação depois de lançada, a conta ganha o recibo.
+    private readonly indicacoes: IndicacoesService,
+  ) {}
 
   @Get('categorias-despesa')
   listar(@Query('todas') todas?: string) {
@@ -116,6 +121,9 @@ export class CategoriasController {
       dto.categoriaId ?? null,
       usuarioId(req),
     );
+    if (!(await this.indicacoes.doTitulo(idFnApagar))) {
+      await this.indicacoes.noLancamento(dto.categoriaId, idFnApagar, usuarioId(req));
+    }
     return { ok: true };
   }
 }

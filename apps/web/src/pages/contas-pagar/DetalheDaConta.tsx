@@ -5,7 +5,8 @@ import { Aviso, Carregando, Janela, Selo } from '../../components/ui';
 import { api, mensagemErro } from '../../lib/api';
 import { SeletorDeCategoria } from '../../components/SeletorDeCategoria';
 import { CategoriasDeDentro } from '../../components/SeloDaCategoria';
-import { estaClassificado } from '../../lib/categorias';
+import { ReciboDaIndicacao } from '../../components/ReciboDaIndicacao';
+import { ehCategoriaDeIndicacao, estaClassificado } from '../../lib/categorias';
 import { formatBRL, formatData } from '../../lib/format';
 import { TIPO_LABEL } from '../../lib/status';
 import { CampoDeData } from '../../components/CampoDeData';
@@ -44,6 +45,7 @@ export function DetalheDaConta({
   /** A parte técnica só aparece quando alguém vai investigar. */
   const [verTecnico, setVerTecnico] = useState(false);
   const [categoriaId, setCategoriaId] = useState(conta.classificacao?.id ?? '');
+  const [reciboAberto, setReciboAberto] = useState(false);
 
   const categorias = useQuery({
     queryKey: ['categorias-despesa'],
@@ -202,6 +204,22 @@ export function DetalheDaConta({
             aqui que ela é procurada depois. Sem este bloco, a ficha do débito
             era a única tela do caminho que não sabia dizer se a nota subiu. */}
         <NotasDoTitulo idFnApagar={conta.idFnApagar} />
+
+        {ehCategoriaDeIndicacao(categorias.data, categoriaId) && (
+          <button
+            type="button"
+            onClick={() => setReciboAberto(true)}
+            className="btn btn-ferramenta mt-4"
+          >
+            Recibo da indicação — link de assinatura
+          </button>
+        )}
+        {reciboAberto && (
+          <ReciboDaIndicacao
+            idFnApagar={conta.idFnApagar}
+            onFechar={() => setReciboAberto(false)}
+          />
+        )}
 
         {conta.origem && (
           <div className="mt-4 rounded-xl bg-tinta-100 px-4 py-3 text-sm text-tinta-700">

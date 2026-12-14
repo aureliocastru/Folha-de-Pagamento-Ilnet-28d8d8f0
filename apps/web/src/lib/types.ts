@@ -806,6 +806,10 @@ export interface AssinaturaDiaria {
  * mostra, e traz só o que sai impresso no papel.
  */
 export interface ReciboPublico {
+  /** Recibo de indicação paga; vazio = o da diária em mãos. */
+  tipo?: 'INDICACAO';
+  /** "por Pix", "por boleto"… — só no recibo de indicação. */
+  comoRecebeu?: string | null;
   quemPaga: { nome: string; cnpj: string | null };
   quemRecebe: { nome: string; cpfCnpj: string | null };
   valor: string;
@@ -1166,6 +1170,8 @@ export interface Dashboard {
       funcionarios: number;
       /** Comissão paga a diaristas e beneficiários avulsos */
       foraDaFolha: number;
+      /** Indicações pagas no Contas a Pagar */
+      indicacoes?: number;
       total: number;
       /** Quantas vendas o total está resumindo */
       vendas: number;

@@ -58,6 +58,13 @@ function montarServico(dados: {
   contas?: ContaDoTeste[];
   diarias?: PagamentoDoTeste[];
   avulsos?: PagamentoDoTeste[];
+  indicacoes?: Array<{
+    data: Date;
+    valor: number;
+    vendas: number;
+    assinadoEm: Date | null;
+    contaPagar: { status: StatusContaPagar } | null;
+  }>;
   impostos?: {
     serie: Array<{
       competencia: string;
@@ -93,6 +100,9 @@ function montarServico(dados: {
     },
     pagamentoAvulso: {
       findMany: jest.fn().mockResolvedValue((dados.avulsos ?? []).map(normalizar)),
+    },
+    reciboDeIndicacao: {
+      findMany: jest.fn().mockResolvedValue(dados.indicacoes ?? []),
     },
     syncLog: { findFirst: jest.fn().mockResolvedValue(null) },
   } as any;
@@ -802,5 +812,38 @@ describe('venda a caminho não conta como venda do mês', () => {
     const r = await service.resumo(COMP, 1);
 
     expect(r.vendas.serie[0].vendas).toBe(4);
+  });
+});
+
+describe('indicação paga conta como venda', () => {
+  const indicacao = (status: StatusContaPagar | null, assinadoEm: Date | null = null) => ({
+    data: new Date(`${COMP}-10T12:00:00.000Z`),
+    valor: 50,
+    vendas: 1,
+    assinadoEm,
+    contaPagar: status ? { status } : null,
+  });
+
+  it('paga no IXC: entra no mês, no total e na contagem', async () => {
+    const { service } = montarServico({ indicacoes: [indicacao(StatusContaPagar.PAGO)] });
+    const r = await service.resumo(COMP, 1);
+    expect(r.vendas.serie[0]).toMatchObject({ indicacoes: 50, total: 50, vendas: 1 });
+  });
+
+  it('assinada por quem recebeu também conta, mesmo sem a baixa lida', async () => {
+    const { service } = montarServico({
+      indicacoes: [indicacao(StatusContaPagar.AGUARDANDO_PAGAMENTO, new Date())],
+    });
+    const r = await service.resumo(COMP, 1);
+    expect(r.vendas.serie[0].vendas).toBe(1);
+  });
+
+  it('lançada e não paga fica a caminho', async () => {
+    const { service } = montarServico({
+      indicacoes: [indicacao(StatusContaPagar.AGUARDANDO_APROVACAO)],
+    });
+    const r = await service.resumo(COMP, 1);
+    expect(r.vendas.serie[0].vendas).toBe(0);
+    expect(r.vendas.aCaminho).toEqual({ comissao: 50, vendas: 1 });
   });
 });

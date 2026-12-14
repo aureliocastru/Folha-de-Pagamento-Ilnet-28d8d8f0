@@ -168,7 +168,7 @@ export function PainelDaFolha() {
       chave: 'vendas',
       rotulo: 'Gasto com vendas',
       valor: vendasDoMes?.total ?? 0,
-      nota: 'Comissão de quem vende: funcionário (dentro do salário), diarista e avulso (junto do pagamento). Conta o que ficou gravado no pagamento, e só depois que ele saiu.',
+      nota: 'Comissão de quem vende: funcionário (dentro do salário), diarista e avulso (junto do pagamento), e as indicações pagas no Contas a Pagar. Conta o que ficou gravado no pagamento, e só depois que ele saiu.',
       // O que foi lançado e ainda não saiu não entra no número, e também não
       // pode sumir: é venda que a empresa já deve, e quem lançou precisa saber
       // que ela está ali esperando aprovação.
@@ -179,6 +179,7 @@ export function PainelDaFolha() {
       linhas: [
         { rotulo: 'Dentro da folha', valor: vendasDoMes?.funcionarios ?? 0 },
         { rotulo: 'A diaristas e avulsos', valor: vendasDoMes?.foraDaFolha ?? 0 },
+        { rotulo: 'Indicações', valor: vendasDoMes?.indicacoes ?? 0 },
         {
           rotulo: 'Vendas no mês',
           contagem: `${vendasDoMes?.vendas ?? 0} venda(s)`,

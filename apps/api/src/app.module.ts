@@ -13,6 +13,7 @@ import { FeriasModule } from './ferias/ferias.module';
 import { ValesModule } from './vales/vales.module';
 import { DashboardModule } from './dashboard/dashboard.module';
 import { AssinaturasModule } from './assinaturas/assinaturas.module';
+import { IndicacoesModule } from './indicacoes/indicacoes.module';
 import { ContasAbertasModule } from './contas-abertas/contas-abertas.module';
 import { CaixaModule } from './caixa/caixa.module';
 import { TransferenciasModule } from './transferencias/transferencias.module';
@@ -58,6 +59,7 @@ import { HealthController } from './health/health.controller';
     ValesModule,
     DashboardModule,
     AssinaturasModule,
+    IndicacoesModule,
     ContasAbertasModule,
     CaixaModule,
     TransferenciasModule,

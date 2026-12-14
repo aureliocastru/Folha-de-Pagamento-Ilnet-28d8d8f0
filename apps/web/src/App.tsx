@@ -258,6 +258,11 @@ export default function App() {
       {/* Quem recebeu o dinheiro assina aqui. Fora do login de propósito: o
           diarista não tem conta no sistema, e o link é a credencial dele. */}
       <Route path="/assinar/:token" element={<Assinar />} />
+      {/* Quem indicou um cliente assina o recibo da indicação paga. */}
+      <Route
+        path="/assinar-indicacao/:token"
+        element={<Assinar base="/recibos-indicacao" />}
+      />
       {/* O patrocinado assina o contrato aqui, pelo mesmo motivo: sem conta,
           com o link. */}
       <Route path="/assinar-contrato/:token" element={<AssinarContrato />} />

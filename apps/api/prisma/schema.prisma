@@ -1502,6 +1502,8 @@ model ContaPagar {
   diaria          Diaria?
   /// Pagamento avulso que gerou esta conta, quando foi pago pelo IXC
   pagamentoAvulso PagamentoAvulso?
+  /// O recibo assinado, quando esta conta paga uma indicação.
+  reciboDeIndicacao ReciboDeIndicacao?
   /// Guia de imposto que gerou esta conta
   guia            Guia?
 
@@ -4544,4 +4546,54 @@ model PrecoConferido {
   conferidoEm  DateTime @default(now()) @updatedAt @map("conferido_em")
 
   @@map("precos_conferidos")
+}
+
+/// O recibo de uma indicação paga: quem indicou um cliente recebe, assina pelo
+/// link e a indicação conta como venda no painel.
+///
+/// Mora por título do IXC (`fn_apagar.id`), que é o que a conta a pagar daqui
+/// também guarda. O retrato do pagamento é congelado ao gerar o link, como no
+/// recibo da diária: o papel assinado continua dizendo o que dizia.
+model ReciboDeIndicacao {
+  id String @id @default(uuid())
+
+  /// `fn_apagar.id` no IXC
+  idFnApagar Int @unique @map("id_fn_apagar")
+
+  contaPagar   ContaPagar? @relation(fields: [contaPagarId], references: [id], onDelete: SetNull)
+  contaPagarId String?     @unique @map("conta_pagar_id")
+
+  /// Quantas vendas esta indicação trouxe. Uma, quase sempre.
+  vendas Int @default(1)
+
+  /// Segredo da URL pública. Sorteado grande; trocado a cada link novo.
+  token    String   @unique
+  expiraEm DateTime @map("expira_em")
+
+  // --- O retrato do pagamento ---
+  valor         Decimal  @db.Decimal(14, 2)
+  descricao     String
+  /// Dia do pagamento (ou o vencimento, enquanto não saiu)
+  data          DateTime
+  /// "por Pix", "por boleto"… — como o dinheiro chegou a quem indicou
+  comoRecebeu   String?  @map("como_recebeu")
+  nomeRecebedor String   @map("nome_recebedor")
+  cpfAssinante  String?  @map("cpf_assinante")
+  empresaNome   String   @map("empresa_nome")
+  empresaCnpj   String?  @map("empresa_cnpj")
+
+  // --- A assinatura ---
+  assinaturaPng String?        @map("assinatura_png")
+  assinadoEm    DateTime?      @map("assinado_em")
+  modo          ModoAssinatura @default(DESENHADA)
+  nomeAssinante String?        @map("nome_assinante")
+  ip            String?
+  userAgent     String?        @map("user_agent")
+
+  criadoPor String?  @map("criado_por")
+  createdAt DateTime @default(now()) @map("created_at")
+  updatedAt DateTime @updatedAt @map("updated_at")
+
+  @@index([data])
+  @@map("recibos_de_indicacao")
 }

@@ -20,6 +20,7 @@ import type { Request, Response } from 'express';
 import { PodePagarGuard } from '../auth/pode-pagar.guard';
 import { Roles } from '../auth/roles.decorator';
 import { FornecedorService } from '../financeiro/fornecedor.service';
+import { IndicacoesService } from '../indicacoes/indicacoes.service';
 import { DespesasService } from './despesas.service';
 import { EdicaoNasParcelasService } from './edicao-nas-parcelas.service';
 import {
@@ -58,6 +59,8 @@ export class DespesasController {
     private readonly notasFiscais: NotasFiscaisService,
     private readonly noBanco: PagamentosNoBancoService,
     private readonly nasParcelas: EdicaoNasParcelasService,
+    // A conta de indicação nasce com o recibo para assinar.
+    private readonly indicacoes: IndicacoesService,
   ) {}
 
   /** O número da nota fiscal do título — a Contabilidade o lê daqui. */
@@ -362,6 +365,16 @@ export class DespesasController {
         usuarioNome(req),
       )
       .catch(() => undefined);
-    return r;
+    // A indicação paga ganha o recibo com o link de assinatura, e é ele que a
+    // conta como venda. O link volta junto para a tela já oferecê-lo.
+    const recibo = dto.notas?.length
+      ? null
+      : await this.indicacoes.noLancamento(
+          dto.categoriaId,
+          r.conta.idFnApagarIxc,
+          usuarioId(req),
+          dto.jaPaga ? (r.baixa?.data ?? dto.dataPagamento) : null,
+        );
+    return { ...r, indicacao: recibo ? { token: recibo.token } : null };
   }
 }

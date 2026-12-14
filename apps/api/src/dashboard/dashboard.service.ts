@@ -181,7 +181,24 @@ export class DashboardService {
     const diariasDoMes = diaristas.serie.find((d) => d.competencia === comp);
     const avulsosDoMes = avulsosSerie.serie.find((a) => a.competencia === comp);
     const serieTipos = comDiariaEAvulso(serie.porTipo, diaristas, avulsosSerie);
-    const vendas = montarVendas(meses, [...diarias, ...avulsosComProva], contas);
+    // A indicação paga no Contas a Pagar também é venda: quem indicou o
+    // cliente recebe, e cada recibo conta as vendas que trouxe.
+    const indicacoes = await this.prisma.reciboDeIndicacao.findMany({
+      where: { data: { gte: inicio, lt: fim } },
+      select: {
+        data: true,
+        valor: true,
+        vendas: true,
+        assinadoEm: true,
+        contaPagar: { select: { status: true } },
+      },
+    });
+    const vendas = montarVendas(
+      meses,
+      [...diarias, ...avulsosComProva],
+      contas,
+      indicacoes,
+    );
 
     return {
       competencia: comp,
@@ -538,13 +555,23 @@ function comDiariaEAvulso(
  * pagar comissão por aqui viraria gasto que nunca saiu. Por isso as contas
  * antigas contam zero — a comissão delas não foi registrada.
  */
+/** Um recibo de indicação, como a série de vendas o lê. */
+interface IndicacaoDaSerie {
+  data: Date;
+  valor: unknown;
+  vendas: number;
+  assinadoEm: Date | null;
+  contaPagar: { status: StatusContaPagar } | null;
+}
+
 function montarVendas(
   meses: string[],
   pagamentos: PagamentoDaSerie[],
   contas: ContaDaSerie[],
+  indicacoes: IndicacaoDaSerie[] = [],
 ) {
   const porMes = new Map(
-    meses.map((m) => [m, { fora: 0, folha: 0, vendas: 0 }]),
+    meses.map((m) => [m, { fora: 0, folha: 0, indicacoes: 0, vendas: 0 }]),
   );
 
   /**
@@ -584,6 +611,27 @@ function montarVendas(
     mes.vendas += p.vendas;
   }
 
+  /*
+   * A indicação conta quando o dinheiro saiu — a conta paga no IXC — ou
+   * quando quem indicou assinou que recebeu, que é a mesma prova por outro
+   * lado. Lançada e ainda não paga, fica a caminho.
+   */
+  for (const i of indicacoes) {
+    const mes = porMes.get(mesDaData(i.data));
+    if (!mes) continue;
+    const status = i.contaPagar?.status;
+    const saiu = status === StatusContaPagar.PAGO || !!i.assinadoEm;
+    if (!saiu) {
+      if (status && EM_ABERTO.includes(status)) {
+        aCaminho.comissao += Number(i.valor);
+        aCaminho.vendas += i.vendas;
+      }
+      continue;
+    }
+    mes.indicacoes += Number(i.valor);
+    mes.vendas += i.vendas;
+  }
+
   for (const c of contas) {
     // Pelo mês trabalhado: a comissão de agosto sai na folha de setembro, e
     // quem pergunta "quanto agosto custou em venda" quer vê-la em agosto.
@@ -594,12 +642,18 @@ function montarVendas(
   }
 
   const serie = meses.map((competencia) => {
-    const m = porMes.get(competencia) ?? { fora: 0, folha: 0, vendas: 0 };
+    const m = porMes.get(competencia) ?? {
+      fora: 0,
+      folha: 0,
+      indicacoes: 0,
+      vendas: 0,
+    };
     return {
       competencia,
       funcionarios: arredondar(m.folha),
       foraDaFolha: arredondar(m.fora),
-      total: arredondar(m.folha + m.fora),
+      indicacoes: arredondar(m.indicacoes),
+      total: arredondar(m.folha + m.fora + m.indicacoes),
       vendas: m.vendas,
     };
   });
