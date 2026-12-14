@@ -71,6 +71,9 @@ function rotuloDaGuia(tipo: TipoGuia, itens: Array<{ denominacao: string }>): st
   if (tipo === 'FGTS' && itens.length > 0 && itens.every((i) => /consignado/i.test(i.denominacao))) {
     return 'FGTS Consignado';
   }
+  if (tipo === 'DARF_INSS' && itens.some((i) => /13º salário/i.test(i.denominacao))) {
+    return 'DARF INSS 13º salário';
+  }
   return ROTULO_DA_GUIA[tipo];
 }
 

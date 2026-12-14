@@ -1,3 +1,4 @@
+import { MARCA_DO_OCR } from './guia-por-imagem';
 import { conferir, GuiaIlegivelError, lerGuia, parseValor } from './guias.parse';
 
 /**
@@ -275,6 +276,64 @@ describe('DARF previdenciário', () => {
 
   it('a soma dos itens bate com o total impresso', () => {
     expect(conferir(guia)).toBeNull();
+  });
+});
+
+/**
+ * O DARF do 13º, como sai do OCR: o período de apuração traz só o ano, e o
+ * "13 SALÁRIO" vem na linha de baixo do item. Vence em dezembro do mesmo ano.
+ */
+const DARF_INSS_13 = `${MARCA_DO_OCR}
+Documento de Arrecadação
+Receita Federal                           de Receitas Federais
+CNPJ                                                    Razão Social
+11.222.333/0001-44] |EMPRESA EXEMPLO SERVICOS LTDA
+Período de Apuração                        Data de Vencimento                           Número do Documento
+2026            18/12/2026         07.16.11111.4444444-5
+-                                                                    18/12/2026
+Observações
+Nº Recibo Declaração: 50000000000002                   Valor Total do Documento
+Composição do Documento de Arrecadação
+Código Denominação                         Principal             Multa            Juros               Total
+1082 — CONTR PREV DESCONTA SEGURADO -EMPREGADO/AVULSO         1.500,00                                    1.500,00
+21 CP SEGURADOS - EMPREGADOS/AVULSOS - 13 SALÁRIO
+PA:2026 Vencimento:18/12/2026
+Totais                                                     1.500,00                                             1.500,00
+SENDA (Versão:1.8.0)                          Página: 1/1                           14/12/2026 09:26:55
+Documento de Arrecadação de Receitas Federais                                         Pague com o PIX
+Número: — 07.16,11111.4444444-5
+Pagar até:               18/12/2026
+Valor:              1.500,00
+`;
+
+describe('DARF do 13º salário', () => {
+  const guia = lerGuia(DARF_INSS_13);
+
+  it('entra em dezembro do ano e vence no mesmo mês', () => {
+    expect(guia).toMatchObject({
+      tipo: 'DARF_INSS',
+      competencia: '2026-12',
+      vencimento: '2026-12-18',
+      valorTotal: 1500,
+    });
+  });
+
+  it('lê o número do documento mesmo com traço e vírgula do OCR', () => {
+    expect(guia.numeroDocumento).toBe('07.16.11111.4444444-5');
+  });
+
+  it('o item diz que é do 13º, para não se confundir com o DARF de dezembro', () => {
+    expect(guia.itens).toHaveLength(1);
+    expect(guia.itens[0]).toMatchObject({ codigo: '1082', classe: 'FOLHA_RETIDO', valor: 1500 });
+    expect(guia.itens[0].denominacao).toMatch(/13º salário$/);
+  });
+
+  it('a soma dos itens bate com o total impresso', () => {
+    expect(conferir(guia)).toBeNull();
+  });
+
+  it('o DARF de um mês comum continua sem a marca do 13º', () => {
+    expect(lerGuia(DARF_INSS).itens.some((i) => /13º/.test(i.denominacao))).toBe(false);
   });
 });
 

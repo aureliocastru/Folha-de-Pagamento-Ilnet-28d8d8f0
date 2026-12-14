@@ -207,6 +207,7 @@ export function lerPixDaGuia(texto: string): string | null {
 function lerSenda(texto: string): Omit<GuiaLida, 'pagamento'> {
   const linhas = texto.split('\n').map((l) => l.trim());
   const ehSimples = /do Simples Nacional/i.test(texto);
+  const ehDecimoTerceiro = !ehSimples && DECIMO_TERCEIRO.test(texto);
 
   const itens: ItemGuiaLido[] = [];
   for (const linha of linhas) {
@@ -217,7 +218,9 @@ function lerSenda(texto: string): Omit<GuiaLida, 'pagamento'> {
     if (!denominacao) continue;
     itens.push({
       codigo: m[1],
-      denominacao,
+      // No DARF do 13º, o "13 SALÁRIO" vem na linha de baixo do item, que não é
+      // lida. Sem a marca, a guia fica igual ao DARF normal de dezembro.
+      denominacao: ehDecimoTerceiro ? `${denominacao} - 13º salário` : denominacao,
       // O último número da linha é o total do item; os anteriores são o
       // principal e, quando há, multa e juros.
       valor: parseValor(valores[valores.length - 1]),
@@ -230,13 +233,15 @@ function lerSenda(texto: string): Omit<GuiaLida, 'pagamento'> {
     valorDepoisDe(texto, /Totais\s+/) ??
     somaDosItens(itens);
 
-  const competencia = competenciaPorExtenso(texto);
+  const competencia = ehDecimoTerceiro
+    ? competenciaDoDecimoTerceiro(texto)
+    : competenciaPorExtenso(texto);
   return {
     tipo: ehSimples ? 'DAS_SIMPLES' : 'DARF_INSS',
     competencia,
-    vencimento: vencimento(texto, competencia),
+    vencimento: vencimento(texto, competencia, ehDecimoTerceiro),
     valorTotal,
-    numeroDocumento: /Número:\s*([\d.-]+)/.exec(texto)?.[1] ?? null,
+    numeroDocumento: numeroDoDocumento(texto),
     cnpj: /(\d{2}\.\d{3}\.\d{3}\/\d{4}-\d{2})/.exec(texto)?.[1] ?? null,
     razaoSocial: razaoSocialSenda(texto),
     trabalhadores: null,
@@ -644,6 +649,29 @@ function classificar(
   return { classe: 'FATURAMENTO', classeIncerta: true };
 }
 
+/**
+ * O DARF do 13º salário: a Receita o chama de competência 13 e traz só o ano
+ * no período de apuração ("2026", "PA:2026"). O texto da linha do item diz
+ * "13 SALÁRIO", e as observações dizem "13º salário".
+ */
+const DECIMO_TERCEIRO = /\b13\s*[º°o]?\s*SAL[AÁ]RIO/i;
+
+/**
+ * O 13º entra em dezembro do ano dele: é quando é pago, e é o custo da folha
+ * desse mês. Um "mês 13" não caberia nas telas, que contam de janeiro a
+ * dezembro. O que o separa do DARF normal de dezembro é o nome do item e o
+ * número do documento.
+ */
+function competenciaDoDecimoTerceiro(texto: string): string {
+  const ano =
+    /PA:\s*(\d{4})\b/.exec(texto)?.[1] ??
+    /Pagar até:\s*\d ?\d\s*\/\s*\d ?\d\s*\/\s*(\d{4})/.exec(texto)?.[1];
+  if (!ano) {
+    throw new GuiaIlegivelError('Não achei o ano do 13º salário no documento.');
+  }
+  return `${ano}-12`;
+}
+
 /** "Julho/2026" → "2026-07". */
 function competenciaPorExtenso(texto: string): string {
   const m = new RegExp(`(${MESES.join('|')})\\s*/\\s*(\\d{4})`, 'i').exec(texto);
@@ -677,8 +705,11 @@ function competenciaPorExtenso(texto: string): string {
  * O OCR às vezes separa as barras da data — "20 / 10 / 2026" na guia do FGTS
  * de setembro/2026 —, e às vezes parte o dia em dois algarismos — "1 8 / 12 /
  * 2026" na de novembro/2026. A data com espaços é a mesma data.
+ *
+ * O 13º é a exceção à régua: vence em dezembro, no mesmo mês da competência
+ * em que ele entra.
  */
-function vencimento(texto: string, competencia: string): string {
+function vencimento(texto: string, competencia: string, noMesmoMes = false): string {
   const data = String.raw`\b\d ?\d\s*\/\s*\d ?\d\s*\/\s*\d{4}`;
   const rodape = new RegExp(String.raw`Pagar até:\s*(${data})`).exec(texto)?.[1];
   const quadro = /Pagar este documento até([^\n]*\n?){3}/.exec(texto)?.[0] ?? '';
@@ -688,7 +719,9 @@ function vencimento(texto: string, competencia: string): string {
   if (candidatas.length === 0) {
     throw new GuiaIlegivelError('Não achei a data de vencimento no documento.');
   }
-  const possivel = candidatas.find((data) => data.slice(0, 7) > competencia);
+  const possivel = candidatas.find((data) =>
+    noMesmoMes ? data.slice(0, 7) >= competencia : data.slice(0, 7) > competencia,
+  );
   if (!possivel) {
     const [ano, mes] = competencia.split('-');
     const [a, m, d] = candidatas[0].split('-');
@@ -704,6 +737,17 @@ function vencimento(texto: string, competencia: string): string {
 function isoDe(data: string): string {
   const [d, m, a] = data.replace(/\s/g, '').split('/');
   return `${a}-${m}-${d}`;
+}
+
+/**
+ * "Número: 07.16.11111.2222222-3". Lido da imagem, o rótulo pode vir seguido
+ * de um traço e um ponto pode virar vírgula — "Número: — 07.16,26348.9473966-6"
+ * no DARF do 13º de 2026. A vírgula volta a ser ponto.
+ */
+function numeroDoDocumento(texto: string): string | null {
+  const m = /Número:\s*[—–-]?\s*(\d{2}[.,]\d{2}[.,]\d{5}[.,]\d{7}-\d)/.exec(texto);
+  if (m) return m[1].replace(/,/g, '.');
+  return /Número:\s*([\d.-]+)/.exec(texto)?.[1] ?? null;
 }
 
 /** Razão social: vem na mesma linha do CNPJ, logo depois dele. */

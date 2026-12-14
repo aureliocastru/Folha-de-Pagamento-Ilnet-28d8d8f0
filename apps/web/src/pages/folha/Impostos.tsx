@@ -64,7 +64,11 @@ function soConsignado(guia: { tipo: TipoGuia; itens: { denominacao: string }[] }
 }
 
 function nomeDaGuia(guia: { tipo: TipoGuia; itens: { denominacao: string }[] }): string {
-  return soConsignado(guia) ? 'FGTS — Consignado' : TIPO_GUIA_LABEL[guia.tipo];
+  if (soConsignado(guia)) return 'FGTS — Consignado';
+  if (guia.tipo === 'DARF_INSS' && guia.itens.some((i) => /13º salário/i.test(i.denominacao))) {
+    return `${TIPO_GUIA_LABEL[guia.tipo]} — 13º salário`;
+  }
+  return TIPO_GUIA_LABEL[guia.tipo];
 }
 
 /**
