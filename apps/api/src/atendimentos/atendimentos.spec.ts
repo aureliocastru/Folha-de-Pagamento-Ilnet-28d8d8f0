@@ -1,9 +1,19 @@
-import { dataValida, interacaoQueSoluciona, lerAtendimento } from './atendimentos';
+import {
+  MENSAGEM_DE_SOLUCAO,
+  dataValida,
+  interacaoQueMuda,
+  lerAtendimento,
+  osEstaAberta,
+} from './atendimentos';
 
 describe('atendimentos do IXC', () => {
   it('soluciona por uma interação, como Ações → Interagir', () => {
     expect(
-      interacaoQueSoluciona({ id: '2', id_cliente: '1332', menssagem: 'Sem conexão', id_assunto: '24' }),
+      interacaoQueMuda(
+        { id: '2', id_cliente: '1332', menssagem: 'Sem conexão', id_assunto: '24' },
+        'S',
+        MENSAGEM_DE_SOLUCAO,
+      ),
     ).toMatchObject({
       id_ticket: '2',
       id_cliente: '1332',
@@ -14,6 +24,13 @@ describe('atendimentos do IXC', () => {
       su_status: 'S',
       assunto_ticket: '',
     });
+  });
+
+  it('O.S. aberta é a que não está finalizada nem cancelada', () => {
+    expect(osEstaAberta({ status: 'AG' })).toBe(true);
+    expect(osEstaAberta({ status: 'EX' })).toBe(true);
+    expect(osEstaAberta({ status: 'F' })).toBe(false);
+    expect(osEstaAberta({ status: 'C' })).toBe(false);
   });
 
   it('lê a linha crua do su_ticket', () => {

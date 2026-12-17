@@ -483,8 +483,10 @@ export default function App() {
           </Protegida>
         }
       >
-        <Route index element={<Navigate to="abertos" replace />} />
-        <Route path="abertos" element={<AtendimentosAbertos />} />
+        <Route index element={<Navigate to="so-atendimento" replace />} />
+        <Route path="so-atendimento" element={<AtendimentosAbertos key="so" modo="so" />} />
+        <Route path="com-os" element={<AtendimentosAbertos key="com-os" modo="com-os" />} />
+        <Route path="abertos" element={<Navigate to="/atendimentos/so-atendimento" replace />} />
         <Route path="minha-conta" element={<MinhaConta />} />
       </Route>
 

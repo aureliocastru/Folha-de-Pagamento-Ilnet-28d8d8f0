@@ -24,6 +24,7 @@ interface Atendimento {
   assunto: string;
   setor: string;
   responsavel: string;
+  osAbertas: number[];
 }
 
 interface Resultado {
@@ -37,6 +38,31 @@ const SITUACOES = [
   { id: 'P', nome: 'Pendente' },
   { id: 'EP', nome: 'Em progresso' },
 ] as const;
+
+/**
+ * As duas abas. O atendimento que ainda tem O.S. aberta não se soluciona: vai
+ * para Em progresso. O que é só atendimento se soluciona.
+ */
+const MODOS = {
+  so: {
+    titulo: 'Só atendimento',
+    os: 'sem',
+    situacoes: ['N', 'P', 'EP'],
+    inicio: ['N'],
+    rota: '/atendimentos/solucionar',
+    verbo: 'Solucionar',
+    feito: 'solucionado(s)',
+  },
+  'com-os': {
+    titulo: 'Com O.S. aberta',
+    os: 'com',
+    situacoes: ['N', 'P'],
+    inicio: ['N', 'P'],
+    rota: '/atendimentos/em-progresso',
+    verbo: 'Passar para Em progresso',
+    feito: 'passado(s) para Em progresso',
+  },
+} as const;
 
 /** O que vai ao IXC por pedido — o limite da API. */
 const LOTE = 50;
@@ -58,9 +84,10 @@ function sem(t: string): string {
  * massa: os marcados, ou todos os abertos até uma data. Vai em lotes, e só
  * conta como feito o que o IXC devolveu Solucionado.
  */
-export function AtendimentosAbertos() {
+export function AtendimentosAbertos({ modo }: { modo: keyof typeof MODOS }) {
+  const m = MODOS[modo];
   const qc = useQueryClient();
-  const [situacoes, setSituacoes] = useState<string[]>(['N']);
+  const [situacoes, setSituacoes] = useState<string[]>([...m.inicio]);
   const [ate, setAte] = useState('');
   const [busca, setBusca] = useState('');
   const [marcados, setMarcados] = useState<Set<number>>(new Set());
@@ -70,13 +97,13 @@ export function AtendimentosAbertos() {
   const [fim, setFim] = useState<string | null>(null);
   const parar = useRef(false);
 
-  const chave = ['atendimentos', situacoes.join(','), ate];
+  const chave = ['atendimentos', modo, situacoes.join(','), ate];
   const lista = useQuery({
     queryKey: chave,
     queryFn: async () =>
       (
         await api.get<Atendimento[]>('/atendimentos', {
-          params: { situacoes: situacoes.join(','), ...(ate ? { ate } : {}) },
+          params: { situacoes: situacoes.join(','), os: m.os, ...(ate ? { ate } : {}) },
         })
       ).data,
     enabled: situacoes.length > 0,
@@ -117,7 +144,7 @@ export function AtendimentosAbertos() {
       for (let i = 0; i < ids.length; i += LOTE) {
         if (parar.current) break;
         const r = (
-          await api.post<Resultado[]>('/atendimentos/solucionar', { ids: ids.slice(i, i + LOTE) })
+          await api.post<Resultado[]>(m.rota, { ids: ids.slice(i, i + LOTE) })
         ).data;
         ok += r.filter((x) => x.ok).length;
         erradas.push(...r.filter((x) => !x.ok));
@@ -127,13 +154,13 @@ export function AtendimentosAbertos() {
         setMarcados((atual) => new Set([...atual].filter((id) => !feitos.has(id))));
       }
       setFim(
-        `${ok} atendimento(s) solucionado(s)` +
+        `${ok} atendimento(s) ${m.feito}` +
           (erradas.length ? `, ${erradas.length} não` : '') +
           (parar.current ? ' — parado antes do fim' : '') +
           '.',
       );
     } catch (e) {
-      setFim(`${ok} solucionado(s) antes de parar. ${mensagemErro(e)}`);
+      setFim(`${ok} ${m.feito} antes de parar. ${mensagemErro(e)}`);
     } finally {
       setAndamento(null);
       void qc.invalidateQueries({ queryKey: ['atendimentos'] });
@@ -143,7 +170,7 @@ export function AtendimentosAbertos() {
   function solucionarMarcados() {
     const ids = todos.filter((a) => marcados.has(a.id)).map((a) => a.id);
     if (ids.length === 0) return;
-    if (confirm(`Marcar ${ids.length} atendimento(s) como Solucionado no IXC?`)) void solucionar(ids);
+    if (confirm(`${m.verbo}: ${ids.length} atendimento(s) no IXC?`)) void solucionar(ids);
   }
 
   function solucionarTodos() {
@@ -152,7 +179,7 @@ export function AtendimentosAbertos() {
     const limite = ate ? ` abertos até ${dataBr(ate)}` : '';
     if (
       confirm(
-        `Marcar TODOS os ${todos.length} atendimento(s) ${nomes}${limite} como Solucionado no IXC?`,
+        `${m.verbo}: TODOS os ${todos.length} atendimento(s) ${nomes}${limite} no IXC?`,
       )
     ) {
       void solucionar(todos.map((a) => a.id));
@@ -164,7 +191,7 @@ export function AtendimentosAbertos() {
 
   return (
     <Pagina>
-      <CabecalhoPagina secao="Atendimentos" titulo="Abertos" />
+      <CabecalhoPagina secao="Atendimentos" titulo={m.titulo} />
 
       {lista.isError && <Aviso tom="erro">{mensagemErro(lista.error)}</Aviso>}
       {fim && <Aviso tom={falhas.length ? 'atencao' : 'pago'}>{fim}</Aviso>}
@@ -187,7 +214,7 @@ export function AtendimentosAbertos() {
 
       <div className="card mb-4 flex flex-col gap-3 p-4">
         <div className="flex flex-wrap gap-2">
-          {SITUACOES.map((s) => {
+          {SITUACOES.filter((s) => (m.situacoes as readonly string[]).includes(s.id)).map((s) => {
             const ligada = situacoes.includes(s.id);
             return (
               <button
@@ -243,13 +270,13 @@ export function AtendimentosAbertos() {
             className="btn btn-primario"
           >
             {ate
-              ? `Solucionar todos até ${dataBr(ate)} (${todos.length})`
-              : `Solucionar todos (${todos.length})`}
+              ? `${m.verbo} todos até ${dataBr(ate)} (${todos.length})`
+              : `${m.verbo} todos (${todos.length})`}
           </button>
           {andamento && (
             <>
               <span className="text-sm text-tinta-700">
-                Solucionando… {andamento.feitos} de {andamento.total}
+                Gravando no IXC… {andamento.feitos} de {andamento.total}
               </span>
               <button
                 type="button"
@@ -276,7 +303,7 @@ export function AtendimentosAbertos() {
               onClick={solucionarMarcados}
               className="btn btn-primario btn-p"
             >
-              Solucionar marcados
+              {m.verbo} marcados
             </button>
             <button
               type="button"
@@ -341,6 +368,7 @@ export function AtendimentosAbertos() {
                       {a.assunto ? ` · ${a.assunto}` : ''}
                       {a.setor ? ` · ${a.setor}` : ''}
                       {a.responsavel ? ` · ${a.responsavel}` : ''}
+                      {a.osAbertas.length > 0 ? ` · O.S. ${a.osAbertas.join(', ')}` : ''}
                     </span>
                     {a.descricao && (
                       <span className="block truncate text-[12px] text-tinta-500">{a.descricao}</span>

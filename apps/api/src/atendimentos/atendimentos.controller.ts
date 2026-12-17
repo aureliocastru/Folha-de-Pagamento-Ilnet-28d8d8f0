@@ -22,14 +22,22 @@ class SolucionarDto {
 export class AtendimentosController {
   constructor(private readonly service: AtendimentosService) {}
 
-  /** `?situacoes=N,P&ate=2026-11-30` — sem situações, só os Novos. */
+  /** `?situacoes=N,P&ate=2026-11-30&os=com|sem` — sem situações, só os Novos. */
   @Get()
-  abertos(@Query('situacoes') situacoes?: string, @Query('ate') ate?: string) {
+  abertos(
+    @Query('situacoes') situacoes?: string,
+    @Query('ate') ate?: string,
+    @Query('os') os?: string,
+  ) {
     const pedidas = (situacoes || 'N')
       .split(',')
       .map((s) => s.trim().toUpperCase())
       .filter((s): s is SituacaoAberta => SITUACOES_ABERTAS.includes(s as SituacaoAberta));
-    return this.service.abertos(pedidas, ate || undefined);
+    return this.service.abertos(
+      pedidas,
+      ate || undefined,
+      os === 'com' || os === 'sem' ? os : undefined,
+    );
   }
 
   @Get('amostra')
@@ -45,6 +53,13 @@ export class AtendimentosController {
   @Post('solucionar')
   @HttpCode(200)
   solucionar(@Body() dto: SolucionarDto) {
-    return this.service.solucionar(dto.ids);
+    return this.service.mudar(dto.ids, 'S');
+  }
+
+  /** O que ainda tem O.S. aberta vai para Em progresso, e não para Solucionado. */
+  @Post('em-progresso')
+  @HttpCode(200)
+  emProgresso(@Body() dto: SolucionarDto) {
+    return this.service.mudar(dto.ids, 'EP');
   }
 }

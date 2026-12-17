@@ -4,7 +4,10 @@ import {
   NOME_DA_SITUACAO,
   SITUACOES_ABERTAS,
   dataValida,
-  interacaoQueSoluciona,
+  interacaoQueMuda,
+  MENSAGEM_DE_OS_ABERTA,
+  MENSAGEM_DE_SOLUCAO,
+  osEstaAberta,
   lerAtendimento,
   type AtendimentoAberto,
   type SituacaoAberta,
@@ -18,6 +21,8 @@ const EM_PARALELO = 4;
 
 export interface AtendimentoNaTela extends AtendimentoAberto {
   situacaoNome: string;
+  /** As O.S. ainda abertas deste atendimento (`su_oss_chamado.id_ticket`). */
+  osAbertas: number[];
   cliente: string;
   assunto: string;
   setor: string;
@@ -44,7 +49,11 @@ export class AtendimentosService {
   ) {}
 
   /** Os atendimentos abertos nas situações pedidas, do mais antigo ao mais novo. */
-  async abertos(situacoes: SituacaoAberta[], ate?: string): Promise<AtendimentoNaTela[]> {
+  async abertos(
+    situacoes: SituacaoAberta[],
+    ate?: string,
+    os?: 'com' | 'sem',
+  ): Promise<AtendimentoNaTela[]> {
     const pedidas = situacoes.filter((s) => SITUACOES_ABERTAS.includes(s));
     if (pedidas.length === 0) throw new BadRequestException('Escolha ao menos uma situação.');
     if (ate !== undefined && !dataValida(ate)) throw new BadRequestException('Data inválida.');
@@ -72,10 +81,12 @@ export class AtendimentosService {
     ).flat();
     // A situação é conferida aqui de novo: se o IXC ignorasse o filtro, viriam
     // os solucionados junto, e a tela ofereceria solucionar o que já está.
+    const osAbertas = await this.osAbertasPorAtendimento();
     const lista = linhas
       .map(lerAtendimento)
       .filter((a): a is AtendimentoAberto => !!a && pedidas.includes(a.situacao as SituacaoAberta))
       .filter((a) => !ate || a.abertoEm.slice(0, 10) <= ate)
+      .filter((a) => !os || (os === 'com') === osAbertas.has(a.id))
       .sort((a, b) => a.abertoEm.localeCompare(b.abertoEm) || a.id - b.id);
 
     const [clientes, assuntos, setores, responsaveis] = await Promise.all([
@@ -88,6 +99,7 @@ export class AtendimentosService {
     return lista.map((a) => ({
       ...a,
       situacaoNome: NOME_DA_SITUACAO[a.situacao] ?? a.situacao,
+      osAbertas: osAbertas.get(a.id) ?? [],
       cliente: clientes.get(a.clienteId) ?? (a.clienteId ? `Cliente ${a.clienteId}` : ''),
       assunto: assuntos.get(a.assuntoId) ?? '',
       setor: setores.get(a.setorId) ?? '',
@@ -108,7 +120,19 @@ export class AtendimentosService {
       sortname: 'su_ticket.id',
       sortorder: 'desc',
     });
+    const os = await this.ixc.list<Record<string, unknown>>('su_oss_chamado', {
+      qtype: 'su_oss_chamado.id',
+      query: '0',
+      oper: '>',
+      rp: 3,
+      sortname: 'su_oss_chamado.id',
+      sortorder: 'desc',
+    });
+    const daOs = os.registros.map((l) =>
+      Object.fromEntries(Object.entries(l).filter(([k]) => /ticket|^id$|^status$/.test(k))),
+    );
     return res.registros.map((l) => ({
+      daOs,
       id: l.id,
       total: res.total,
       su_status: l.su_status,
@@ -132,12 +156,14 @@ export class AtendimentosService {
   }
 
   /**
-   * Marca como Solucionado, um por um, com a interação que a tela do IXC grava.
-   * Cada atendimento é relido antes (para não mexer no que já fecharam) e
+   * Muda a situação, um por um, com a interação que a tela do IXC grava
+   * (Ações → Interagir): Solucionado, ou Em progresso para o que ainda tem O.S.
+   * aberta. Cada atendimento é relido antes — para não mexer no que já
+   * fecharam, e para não solucionar o que ganhou O.S. aberta desde a lista — e
    * depois (o IXC responde "ok" mesmo quando não grava): só conta como feito o
-   * que voltou como S.
+   * que voltou na situação pedida.
    */
-  async solucionar(ids: number[]): Promise<ResultadoDoSolucionar[]> {
+  async mudar(ids: number[], para: 'S' | 'EP'): Promise<ResultadoDoSolucionar[]> {
     const unicos = [...new Set(ids)].filter((id) => Number.isInteger(id) && id > 0);
     if (unicos.length === 0) throw new BadRequestException('Nenhum atendimento escolhido.');
     if (unicos.length > LOTE_MAXIMO) {
@@ -147,34 +173,81 @@ export class AtendimentosService {
     const resultados: ResultadoDoSolucionar[] = [];
     for (let i = 0; i < unicos.length; i += EM_PARALELO) {
       const lote = unicos.slice(i, i + EM_PARALELO);
-      resultados.push(...(await Promise.all(lote.map((id) => this.solucionarUm(id)))));
+      resultados.push(...(await Promise.all(lote.map((id) => this.mudarUm(id, para)))));
     }
     return resultados;
   }
 
-  private async solucionarUm(id: number): Promise<ResultadoDoSolucionar> {
+  private async mudarUm(id: number, para: 'S' | 'EP'): Promise<ResultadoDoSolucionar> {
     try {
       const linha = await this.ixc.getById<Record<string, unknown>>('su_ticket', 'su_ticket.id', id);
       if (!linha) return { id, ok: false, motivo: 'não achado no IXC' };
       const antes = String(linha.su_status ?? '');
-      if (antes === 'S') return { id, ok: true, motivo: 'já estava solucionado' };
+      if (antes === para) return { id, ok: true, motivo: `já estava ${NOME_DA_SITUACAO[para]}` };
       if (!SITUACOES_ABERTAS.includes(antes as SituacaoAberta)) {
         return { id, ok: false, motivo: `está ${NOME_DA_SITUACAO[antes] ?? antes}` };
       }
+      const os = await this.osAbertasDoAtendimento(id);
+      if (para === 'S' && os.length > 0) {
+        return { id, ok: false, motivo: `tem O.S. aberta (${os.join(', ')})` };
+      }
+      if (para === 'EP' && os.length === 0) {
+        return { id, ok: false, motivo: 'não tem O.S. aberta' };
+      }
 
-      await this.ixc.create('su_mensagens', interacaoQueSoluciona(linha));
+      await this.ixc.create(
+        'su_mensagens',
+        interacaoQueMuda(linha, para, para === 'S' ? MENSAGEM_DE_SOLUCAO : MENSAGEM_DE_OS_ABERTA),
+      );
 
       const depois = await this.ixc.getById<Record<string, unknown>>('su_ticket', 'su_ticket.id', id);
       const agora = String(depois?.su_status ?? '');
-      if (agora !== 'S') {
+      if (agora !== para) {
         this.logger.warn(`Atendimento ${id}: IXC aceitou e continuou ${agora || 'sem situação'}.`);
         return { id, ok: false, motivo: `o IXC não gravou (continua ${NOME_DA_SITUACAO[agora] ?? agora})` };
       }
-      this.logger.log(`Atendimento ${id} solucionado (era ${antes}).`);
+      this.logger.log(`Atendimento ${id}: ${antes} → ${para}.`);
       return { id, ok: true };
     } catch (e) {
       return { id, ok: false, motivo: motivo(e) };
     }
+  }
+
+  /** ticket → as O.S. dele que não estão finalizadas nem canceladas. Uma leitura só. */
+  private async osAbertasPorAtendimento(): Promise<Map<number, number[]>> {
+    const linhas = await this.ixc.listAll<Record<string, unknown>>(
+      'su_oss_chamado',
+      {
+        qtype: 'su_oss_chamado.status',
+        query: 'F',
+        oper: '!=',
+        sortname: 'su_oss_chamado.id',
+        sortorder: 'asc',
+      },
+      { pageSize: 1000, maxPages: 100 },
+    );
+    const porTicket = new Map<number, number[]>();
+    for (const l of linhas) {
+      if (!osEstaAberta(l)) continue;
+      const ticket = Number(l.id_ticket ?? 0);
+      if (!(ticket > 0)) continue;
+      const lista = porTicket.get(ticket) ?? [];
+      lista.push(Number(l.id));
+      porTicket.set(ticket, lista);
+    }
+    return porTicket;
+  }
+
+  private async osAbertasDoAtendimento(id: number): Promise<number[]> {
+    const res = await this.ixc.list<Record<string, unknown>>('su_oss_chamado', {
+      qtype: 'su_oss_chamado.id_ticket',
+      query: String(id),
+      oper: '=',
+      rp: 100,
+    });
+    return res.registros
+      .filter((l) => Number(l.id_ticket) === id && osEstaAberta(l))
+      .map((l) => Number(l.id));
   }
 
   /** id → nome dos clientes, em lotes de IN — são centenas de atendimentos. */

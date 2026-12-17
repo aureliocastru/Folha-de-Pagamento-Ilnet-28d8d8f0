@@ -69,9 +69,18 @@ export function dataValida(d: string | undefined): d is string {
 /** O texto da interação que soluciona — o que o Henrico usou no atendimento 2. */
 export const MENSAGEM_DE_SOLUCAO = 'Finalizado para correção';
 
+/** O texto da interação que passa para Em progresso o que tem O.S. aberta. */
+export const MENSAGEM_DE_OS_ABERTA = 'Em progresso: O.S. aberta';
+
+/** A O.S. ainda está aberta: nem finalizada (F) nem cancelada (C). */
+export function osEstaAberta(os: Record<string, unknown>): boolean {
+  const status = String(os.status ?? '').trim().toUpperCase();
+  return status !== '' && status !== 'F' && status !== 'C';
+}
+
 /**
- * A interação que soluciona (`su_mensagens`), como a tela do IXC a grava em
- * Ações → Interagir com status Solucionado — lida da que foi gravada à mão no
+ * A interação que muda a situação (`su_mensagens`), como a tela do IXC a grava
+ * em Ações → Interagir — lida da que foi gravada à mão no
  * atendimento 2 em 17/12/2026: visibilidade "PU" (o "Padrão" da tela) e
  * pendência "0".
  *
@@ -79,9 +88,10 @@ export const MENSAGEM_DE_SOLUCAO = 'Finalizado para correção';
  * o assunto, e os antigos apontam para assuntos que já não existem ("ID 24
  * não foi encontrado para o campo Assunto"). A interação passa.
  */
-export function interacaoQueSoluciona(
+export function interacaoQueMuda(
   linha: Record<string, unknown>,
-  mensagem = MENSAGEM_DE_SOLUCAO,
+  para: 'S' | 'EP',
+  mensagem: string,
 ): Record<string, unknown> {
   return {
     id_ticket: texto(linha.id),
@@ -94,7 +104,7 @@ export function interacaoQueSoluciona(
     mensagem,
     visibilidade_mensagens: 'PU',
     operador: '',
-    su_status: 'S',
+    su_status: para,
     id_evento_status: '',
     existe_pendencia_externa: '0',
     id_su_diagnostico: '',

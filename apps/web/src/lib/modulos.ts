@@ -493,11 +493,16 @@ const atendimentos: Modulo = {
   nome: 'Atendimentos',
   descricao: 'Os atendimentos do IXC esquecidos abertos, e solucionar em massa',
   base: '/atendimentos',
-  inicio: 'abertos',
+  inicio: 'so-atendimento',
   icone: IconeCheckCirculo,
   tom: 'bg-teal-500/15 text-teal-300',
   papeis: ['ADMIN', 'RH', 'VISUALIZADOR'],
-  menu: [{ to: 'abertos', label: 'Abertos', icone: IconeCheckCirculo }],
+  menu: [
+    // Sem O.S. aberta: solucionar.
+    { to: 'so-atendimento', label: 'Só atendimento', icone: IconeCheckCirculo },
+    // Com O.S. ainda aberta: Em progresso, até a O.S. fechar.
+    { to: 'com-os', label: 'Com O.S. aberta', icone: IconeOs },
+  ],
 };
 
 /** A ordem daqui é a ordem dos cartões na tela de módulos. */
