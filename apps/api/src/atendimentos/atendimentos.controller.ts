@@ -1,4 +1,4 @@
-import { Body, Controller, Get, HttpCode, Post, Query } from '@nestjs/common';
+import { Body, Controller, Get, HttpCode, Param, ParseIntPipe, Post, Query } from '@nestjs/common';
 import { Type } from 'class-transformer';
 import { ArrayMaxSize, ArrayMinSize, IsArray, IsInt, Min } from 'class-validator';
 import { SITUACOES_ABERTAS, type SituacaoAberta } from './atendimentos';
@@ -35,6 +35,11 @@ export class AtendimentosController {
   @Get('amostra')
   amostra() {
     return this.service.amostra();
+  }
+
+  @Get(':id/mensagens')
+  mensagens(@Param('id', ParseIntPipe) id: number) {
+    return this.service.mensagens(id);
   }
 
   @Post('solucionar')

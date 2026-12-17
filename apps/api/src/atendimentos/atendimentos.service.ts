@@ -118,6 +118,19 @@ export class AtendimentosService {
     }));
   }
 
+  /** As interações de um atendimento, cruas — para copiar o que a tela do IXC grava. */
+  async mensagens(id: number): Promise<Array<Record<string, unknown>>> {
+    const res = await this.ixc.list<Record<string, unknown>>('su_mensagens', {
+      qtype: 'su_mensagens.id_ticket',
+      query: String(id),
+      oper: '=',
+      rp: 20,
+      sortname: 'su_mensagens.id',
+      sortorder: 'desc',
+    });
+    return res.registros;
+  }
+
   /**
    * Marca como Solucionado, um por um. Cada atendimento é relido antes (o PUT
    * do IXC troca o registro inteiro) e depois (o IXC responde "ok" mesmo
