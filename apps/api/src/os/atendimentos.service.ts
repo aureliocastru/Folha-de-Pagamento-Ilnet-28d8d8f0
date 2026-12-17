@@ -49,29 +49,34 @@ export class AtendimentosService {
     if (pedidas.length === 0) throw new BadRequestException('Escolha ao menos uma situação.');
     if (ate !== undefined && !dataValida(ate)) throw new BadRequestException('Data inválida.');
 
-    const grid: Array<{ TB: string; OP: string; P: string }> = [
-      { TB: 'su_ticket.su_status', OP: 'IN', P: pedidas.join(',') },
-    ];
-    if (ate) grid.push({ TB: 'su_ticket.data_criacao', OP: '<=', P: `${ate} 23:59:59` });
-
-    const linhas = await this.ixc.listAll<Record<string, unknown>>(
-      'su_ticket',
-      {
-        qtype: 'su_ticket.id',
-        query: '0',
-        oper: '>',
-        sortname: 'su_ticket.data_criacao',
-        sortorder: 'asc',
-        gridParam: grid,
-      },
-      { pageSize: 1000, maxPages: 50 },
-    );
-    // O IN do grid é conferido aqui de novo: se o IXC o ignorasse, viriam os
-    // solucionados junto, e a tela ofereceria solucionar o que já está.
+    // Uma consulta por situação, com a situação no `qtype` — o filtro que o
+    // IXC desta base respeita; a data vai no `grid_param`, como nos Pagamentos.
+    const grid = ate ? [{ TB: 'su_ticket.data_criacao', OP: '<=', P: `${ate} 23:59:59` }] : undefined;
+    const linhas = (
+      await Promise.all(
+        pedidas.map((s) =>
+          this.ixc.listAll<Record<string, unknown>>(
+            'su_ticket',
+            {
+              qtype: 'su_ticket.su_status',
+              query: s,
+              oper: '=',
+              sortname: 'su_ticket.id',
+              sortorder: 'asc',
+              ...(grid ? { gridParam: grid } : {}),
+            },
+            { pageSize: 1000, maxPages: 50 },
+          ),
+        ),
+      )
+    ).flat();
+    // A situação é conferida aqui de novo: se o IXC ignorasse o filtro, viriam
+    // os solucionados junto, e a tela ofereceria solucionar o que já está.
     const lista = linhas
       .map(lerAtendimento)
       .filter((a): a is AtendimentoAberto => !!a && pedidas.includes(a.situacao as SituacaoAberta))
-      .filter((a) => !ate || a.abertoEm.slice(0, 10) <= ate);
+      .filter((a) => !ate || a.abertoEm.slice(0, 10) <= ate)
+      .sort((a, b) => a.abertoEm.localeCompare(b.abertoEm) || a.id - b.id);
 
     const [clientes, assuntos, setores, responsaveis] = await Promise.all([
       this.nomesDosClientes(lista.map((a) => a.clienteId)),
@@ -87,6 +92,29 @@ export class AtendimentosService {
       assunto: assuntos.get(a.assuntoId) ?? '',
       setor: setores.get(a.setorId) ?? '',
       responsavel: responsaveis.get(a.responsavelId) ?? '',
+    }));
+  }
+
+  /**
+   * Os últimos atendimentos, só os campos de situação — para saber como esta
+   * base grava a situação, sem dado de cliente.
+   */
+  async amostra(): Promise<Array<Record<string, unknown>>> {
+    const res = await this.ixc.list<Record<string, unknown>>('su_ticket', {
+      qtype: 'su_ticket.id',
+      query: '0',
+      oper: '>',
+      rp: 8,
+      sortname: 'su_ticket.id',
+      sortorder: 'desc',
+    });
+    return res.registros.map((l) => ({
+      id: l.id,
+      total: res.total,
+      su_status: l.su_status,
+      status: l.status,
+      data_criacao: l.data_criacao,
+      id_ticket_setor: l.id_ticket_setor,
     }));
   }
 

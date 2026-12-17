@@ -33,6 +33,11 @@ export class AtendimentosController {
     return this.service.abertos(pedidas, ate || undefined);
   }
 
+  @Get('amostra')
+  amostra() {
+    return this.service.amostra();
+  }
+
   @Post('solucionar')
   @HttpCode(200)
   solucionar(@Body() dto: SolucionarDto) {
