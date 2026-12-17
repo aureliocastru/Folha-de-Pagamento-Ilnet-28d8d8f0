@@ -10,6 +10,7 @@ import {
   Selo,
   Vazio,
 } from '../../components/ui';
+import { CampoDeData } from '../../components/CampoDeData';
 import { api, mensagemErro } from '../../lib/api';
 
 interface Atendimento {
@@ -265,14 +266,13 @@ export function AtendimentosAbertos({ modo }: { modo: keyof typeof MODOS }) {
           <label className="rotulo" htmlFor="at-ate">
             Abertos até
           </label>
-          <input
+          <CampoDeData
             id="at-ate"
-            type="date"
-            value={ate}
+            valor={ate}
             disabled={rodando}
-            onChange={(e) => {
+            onChange={(iso) => {
               setMarcados(new Set());
-              setAte(e.target.value);
+              setAte(iso);
             }}
             className="campo"
           />
