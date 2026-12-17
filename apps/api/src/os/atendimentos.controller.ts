@@ -1,0 +1,41 @@
+import { Body, Controller, Get, HttpCode, Post, Query } from '@nestjs/common';
+import { Type } from 'class-transformer';
+import { ArrayMaxSize, ArrayMinSize, IsArray, IsInt, Min } from 'class-validator';
+import { SITUACOES_ABERTAS, type SituacaoAberta } from './atendimentos';
+import { AtendimentosService, LOTE_MAXIMO } from './atendimentos.service';
+
+class SolucionarDto {
+  @IsArray()
+  @ArrayMinSize(1)
+  @ArrayMaxSize(LOTE_MAXIMO)
+  @Type(() => Number)
+  @IsInt({ each: true })
+  @Min(1, { each: true })
+  ids!: number[];
+}
+
+/**
+ * Os atendimentos do IXC esquecidos abertos, e o "solucionar" em massa. Mora
+ * em `os/` para ficar com quem abre as Ordens de Serviço (`ModulosGuard`); o
+ * Visualizador só lista (`RolesGuard`).
+ */
+@Controller('os/atendimentos')
+export class AtendimentosController {
+  constructor(private readonly service: AtendimentosService) {}
+
+  /** `?situacoes=N,P&ate=2026-11-30` — sem situações, só os Novos. */
+  @Get()
+  abertos(@Query('situacoes') situacoes?: string, @Query('ate') ate?: string) {
+    const pedidas = (situacoes || 'N')
+      .split(',')
+      .map((s) => s.trim().toUpperCase())
+      .filter((s): s is SituacaoAberta => SITUACOES_ABERTAS.includes(s as SituacaoAberta));
+    return this.service.abertos(pedidas, ate || undefined);
+  }
+
+  @Post('solucionar')
+  @HttpCode(200)
+  solucionar(@Body() dto: SolucionarDto) {
+    return this.service.solucionar(dto.ids);
+  }
+}

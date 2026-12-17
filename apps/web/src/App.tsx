@@ -49,6 +49,9 @@ const Recolhidos = telaSobDemanda(() => import('./pages/os/Recolhidos').then((m)
 const RegistrosDeOs = telaSobDemanda(() => import('./pages/os/Registros').then((m) => m.Registros));
 const ConferenciaDeOs = telaSobDemanda(() => import('./pages/os/Conferencia').then((m) => m.Conferencia));
 const RelatorioDeOs = telaSobDemanda(() => import('./pages/os/Relatorio').then((m) => m.Relatorio));
+const AtendimentosDoIxc = telaSobDemanda(() =>
+  import('./pages/os/Atendimentos').then((m) => m.Atendimentos),
+);
 const TecnicosDeOs = telaSobDemanda(() => import('./pages/os/Tecnicos').then((m) => m.Tecnicos));
 const Modulos = telaSobDemanda(() => import('./pages/Modulos').then((m) => m.Modulos));
 const ContasPagarInicio = telaSobDemanda(() => import('./pages/contas-pagar/Inicio').then((m) => m.Inicio));
@@ -217,7 +220,7 @@ const TELAS_DO_MODULO: Record<string, Array<{ preCarregar: () => void }>> = {
     Estoque, NotasDeCompra, Conferencia, Almoxarifados, AlmoxarifadoDetalhe, PecasDoProduto, Patrimonios, PrecosDoEstoque, Transferir,
     Ferramentas, Precos, FornecedoresDeCotacao, MinhaConta,
   ],
-  os: [RegistrosDeOs, ConferenciaDeOs, Recolhidos, TecnicosDeOs, MateriaisDeOs, RelatorioDeOs, MinhaConta],
+  os: [RegistrosDeOs, ConferenciaDeOs, Recolhidos, TecnicosDeOs, MateriaisDeOs, RelatorioDeOs, AtendimentosDoIxc, MinhaConta],
   mapa: [MapaAoVivo, Rastreadores, MinhaConta],
   rh: [PastasRh, PastaDaEmpresa, RecibosDaFolha, Licitacoes, NotasFiscais, MinhaConta],
   seguranca: [Aprs, Formularios, Executantes, MinhaConta],
@@ -449,6 +452,7 @@ export default function App() {
         <Route path="tecnicos" element={<TecnicosDeOs />} />
         <Route path="materiais" element={<MateriaisDeOs />} />
         <Route path="relatorio" element={<RelatorioDeOs />} />
+        <Route path="atendimentos" element={<AtendimentosDoIxc />} />
         <Route path="minha-conta" element={<MinhaConta />} />
       </Route>
 

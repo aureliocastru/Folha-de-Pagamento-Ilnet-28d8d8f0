@@ -394,6 +394,8 @@ const os: Modulo = {
     // Os modelos de aparelho que vão para cliente e os materiais que se gastam.
     { to: 'materiais', label: 'Lista da OS', icone: IconeEtiqueta },
     { to: 'relatorio', label: 'Relatório do mês', icone: IconePainel },
+    // Os atendimentos do IXC esquecidos como Novo: solucionar em massa.
+    { to: 'atendimentos', label: 'Atendimentos', icone: IconeChecklist },
   ],
 };
 
