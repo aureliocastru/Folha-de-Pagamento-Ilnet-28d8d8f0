@@ -66,15 +66,38 @@ export function dataValida(d: string | undefined): d is string {
   return !!d && /^\d{4}-\d{2}-\d{2}$/.test(d) && !Number.isNaN(Date.parse(`${d}T00:00:00Z`));
 }
 
+/** O texto da interação que soluciona — o que o Henrico usou no atendimento 2. */
+export const MENSAGEM_DE_SOLUCAO = 'Finalizado para correção';
+
 /**
- * O corpo do PUT que soluciona: o atendimento como o IXC o devolveu, só com a
- * situação trocada. O PUT do IXC substitui o registro inteiro — mandar só a
- * situação apagaria o resto.
+ * A interação que soluciona (`su_mensagens`), como a tela do IXC a grava em
+ * Ações → Interagir com status Solucionado — lida da que foi gravada à mão no
+ * atendimento 2 em 17/12/2026: visibilidade "PU" (o "Padrão" da tela) e
+ * pendência "0".
+ *
+ * Editar o próprio atendimento (PUT em `su_ticket`) não serve: o IXC revalida
+ * o assunto, e os antigos apontam para assuntos que já não existem ("ID 24
+ * não foi encontrado para o campo Assunto"). A interação passa.
  */
-export function corpoSolucionado(linha: Record<string, unknown>): Record<string, unknown> {
-  // A leitura devolve campo vazio como null, e a gravação o recusa ("must be
-  // of the type string, null given" no atendimento 2, em 17/12/2026).
-  const corpo: Record<string, unknown> = {};
-  for (const [campo, valor] of Object.entries(linha)) corpo[campo] = valor ?? '';
-  return { ...corpo, su_status: 'S' };
+export function interacaoQueSoluciona(
+  linha: Record<string, unknown>,
+  mensagem = MENSAGEM_DE_SOLUCAO,
+): Record<string, unknown> {
+  return {
+    id_ticket: texto(linha.id),
+    id_cliente: texto(linha.id_cliente),
+    assunto_ticket: '',
+    mensagem_ticket: texto(linha.menssagem),
+    titulo: '',
+    data: '',
+    id_resposta: '',
+    mensagem,
+    visibilidade_mensagens: 'PU',
+    operador: '',
+    su_status: 'S',
+    id_evento_status: '',
+    existe_pendencia_externa: '0',
+    id_su_diagnostico: '',
+    ultima_atualizacao: '',
+  };
 }

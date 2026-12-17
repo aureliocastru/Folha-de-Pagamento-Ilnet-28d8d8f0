@@ -1,17 +1,18 @@
-import { corpoSolucionado, dataValida, lerAtendimento } from './atendimentos';
+import { dataValida, interacaoQueSoluciona, lerAtendimento } from './atendimentos';
 
 describe('atendimentos do IXC', () => {
-  it('o PUT leva o registro inteiro, só com a situação trocada', () => {
-    const linha = { id: '591', titulo: 'Sem internet', su_status: 'N', id_cliente: '10' };
-    expect(corpoSolucionado(linha)).toEqual({ ...linha, su_status: 'S' });
-    expect(linha.su_status).toBe('N');
-  });
-
-  it('campo vazio vai como texto vazio, e não null', () => {
-    expect(corpoSolucionado({ id: '2', id_wfl_processo: null, su_status: 'N' })).toEqual({
-      id: '2',
-      id_wfl_processo: '',
+  it('soluciona por uma interação, como Ações → Interagir', () => {
+    expect(
+      interacaoQueSoluciona({ id: '2', id_cliente: '1332', menssagem: 'Sem conexão', id_assunto: '24' }),
+    ).toMatchObject({
+      id_ticket: '2',
+      id_cliente: '1332',
+      mensagem_ticket: 'Sem conexão',
+      mensagem: 'Finalizado para correção',
+      visibilidade_mensagens: 'PU',
+      existe_pendencia_externa: '0',
       su_status: 'S',
+      assunto_ticket: '',
     });
   });
 

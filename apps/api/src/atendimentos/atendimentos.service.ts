@@ -3,8 +3,8 @@ import { IxcClient } from '../ixc/ixc.client';
 import {
   NOME_DA_SITUACAO,
   SITUACOES_ABERTAS,
-  corpoSolucionado,
   dataValida,
+  interacaoQueSoluciona,
   lerAtendimento,
   type AtendimentoAberto,
   type SituacaoAberta,
@@ -132,9 +132,10 @@ export class AtendimentosService {
   }
 
   /**
-   * Marca como Solucionado, um por um. Cada atendimento é relido antes (o PUT
-   * do IXC troca o registro inteiro) e depois (o IXC responde "ok" mesmo
-   * quando não grava): só conta como feito o que voltou como S.
+   * Marca como Solucionado, um por um, com a interação que a tela do IXC grava.
+   * Cada atendimento é relido antes (para não mexer no que já fecharam) e
+   * depois (o IXC responde "ok" mesmo quando não grava): só conta como feito o
+   * que voltou como S.
    */
   async solucionar(ids: number[]): Promise<ResultadoDoSolucionar[]> {
     const unicos = [...new Set(ids)].filter((id) => Number.isInteger(id) && id > 0);
@@ -161,7 +162,7 @@ export class AtendimentosService {
         return { id, ok: false, motivo: `está ${NOME_DA_SITUACAO[antes] ?? antes}` };
       }
 
-      await this.ixc.update('su_ticket', id, corpoSolucionado(linha));
+      await this.ixc.create('su_mensagens', interacaoQueSoluciona(linha));
 
       const depois = await this.ixc.getById<Record<string, unknown>>('su_ticket', 'su_ticket.id', id);
       const agora = String(depois?.su_status ?? '');
