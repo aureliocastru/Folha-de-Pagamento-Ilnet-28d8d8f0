@@ -58,7 +58,7 @@ function sem(t: string): string {
  * massa: os marcados, ou todos os abertos até uma data. Vai em lotes, e só
  * conta como feito o que o IXC devolveu Solucionado.
  */
-export function Atendimentos() {
+export function AtendimentosAbertos() {
   const qc = useQueryClient();
   const [situacoes, setSituacoes] = useState<string[]>(['N']);
   const [ate, setAte] = useState('');
@@ -70,12 +70,12 @@ export function Atendimentos() {
   const [fim, setFim] = useState<string | null>(null);
   const parar = useRef(false);
 
-  const chave = ['os', 'atendimentos', situacoes.join(','), ate];
+  const chave = ['atendimentos', situacoes.join(','), ate];
   const lista = useQuery({
     queryKey: chave,
     queryFn: async () =>
       (
-        await api.get<Atendimento[]>('/os/atendimentos', {
+        await api.get<Atendimento[]>('/atendimentos', {
           params: { situacoes: situacoes.join(','), ...(ate ? { ate } : {}) },
         })
       ).data,
@@ -117,7 +117,7 @@ export function Atendimentos() {
       for (let i = 0; i < ids.length; i += LOTE) {
         if (parar.current) break;
         const r = (
-          await api.post<Resultado[]>('/os/atendimentos/solucionar', { ids: ids.slice(i, i + LOTE) })
+          await api.post<Resultado[]>('/atendimentos/solucionar', { ids: ids.slice(i, i + LOTE) })
         ).data;
         ok += r.filter((x) => x.ok).length;
         erradas.push(...r.filter((x) => !x.ok));
@@ -136,7 +136,7 @@ export function Atendimentos() {
       setFim(`${ok} solucionado(s) antes de parar. ${mensagemErro(e)}`);
     } finally {
       setAndamento(null);
-      void qc.invalidateQueries({ queryKey: ['os', 'atendimentos'] });
+      void qc.invalidateQueries({ queryKey: ['atendimentos'] });
     }
   }
 
@@ -164,7 +164,7 @@ export function Atendimentos() {
 
   return (
     <Pagina>
-      <CabecalhoPagina secao="Ordens de Serviço" titulo="Atendimentos" />
+      <CabecalhoPagina secao="Atendimentos" titulo="Abertos" />
 
       {lista.isError && <Aviso tom="erro">{mensagemErro(lista.error)}</Aviso>}
       {fim && <Aviso tom={falhas.length ? 'atencao' : 'pago'}>{fim}</Aviso>}

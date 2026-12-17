@@ -15,11 +15,10 @@ class SolucionarDto {
 }
 
 /**
- * Os atendimentos do IXC esquecidos abertos, e o "solucionar" em massa. Mora
- * em `os/` para ficar com quem abre as Ordens de Serviço (`ModulosGuard`); o
- * Visualizador só lista (`RolesGuard`).
+ * Os atendimentos do IXC esquecidos abertos, e o "solucionar" em massa. É o
+ * módulo `atendimentos` (`ModulosGuard`); o Visualizador só lista (`RolesGuard`).
  */
-@Controller('os/atendimentos')
+@Controller('atendimentos')
 export class AtendimentosController {
   constructor(private readonly service: AtendimentosService) {}
 

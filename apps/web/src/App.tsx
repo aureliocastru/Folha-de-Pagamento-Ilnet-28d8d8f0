@@ -5,6 +5,7 @@ import {
   MODULO_CONTAS_PAGAR,
   MODULO_ALMOXARIFADO,
   MODULO_MAPA,
+  MODULO_ATENDIMENTOS,
   MODULO_OS,
   MODULO_PATROCINIO,
   MODULO_PONTUACAO,
@@ -49,8 +50,8 @@ const Recolhidos = telaSobDemanda(() => import('./pages/os/Recolhidos').then((m)
 const RegistrosDeOs = telaSobDemanda(() => import('./pages/os/Registros').then((m) => m.Registros));
 const ConferenciaDeOs = telaSobDemanda(() => import('./pages/os/Conferencia').then((m) => m.Conferencia));
 const RelatorioDeOs = telaSobDemanda(() => import('./pages/os/Relatorio').then((m) => m.Relatorio));
-const AtendimentosDoIxc = telaSobDemanda(() =>
-  import('./pages/os/Atendimentos').then((m) => m.Atendimentos),
+const AtendimentosAbertos = telaSobDemanda(() =>
+  import('./pages/atendimentos/Abertos').then((m) => m.AtendimentosAbertos),
 );
 const TecnicosDeOs = telaSobDemanda(() => import('./pages/os/Tecnicos').then((m) => m.Tecnicos));
 const Modulos = telaSobDemanda(() => import('./pages/Modulos').then((m) => m.Modulos));
@@ -220,7 +221,8 @@ const TELAS_DO_MODULO: Record<string, Array<{ preCarregar: () => void }>> = {
     Estoque, NotasDeCompra, Conferencia, Almoxarifados, AlmoxarifadoDetalhe, PecasDoProduto, Patrimonios, PrecosDoEstoque, Transferir,
     Ferramentas, Precos, FornecedoresDeCotacao, MinhaConta,
   ],
-  os: [RegistrosDeOs, ConferenciaDeOs, Recolhidos, TecnicosDeOs, MateriaisDeOs, RelatorioDeOs, AtendimentosDoIxc, MinhaConta],
+  os: [RegistrosDeOs, ConferenciaDeOs, Recolhidos, TecnicosDeOs, MateriaisDeOs, RelatorioDeOs, MinhaConta],
+  atendimentos: [AtendimentosAbertos, MinhaConta],
   mapa: [MapaAoVivo, Rastreadores, MinhaConta],
   rh: [PastasRh, PastaDaEmpresa, RecibosDaFolha, Licitacoes, NotasFiscais, MinhaConta],
   seguranca: [Aprs, Formularios, Executantes, MinhaConta],
@@ -452,7 +454,6 @@ export default function App() {
         <Route path="tecnicos" element={<TecnicosDeOs />} />
         <Route path="materiais" element={<MateriaisDeOs />} />
         <Route path="relatorio" element={<RelatorioDeOs />} />
-        <Route path="atendimentos" element={<AtendimentosDoIxc />} />
         <Route path="minha-conta" element={<MinhaConta />} />
       </Route>
 
@@ -470,6 +471,20 @@ export default function App() {
         <Route index element={<Navigate to="ao-vivo" replace />} />
         <Route path="ao-vivo" element={<MapaAoVivo />} />
         <Route path="rastreadores" element={<Rastreadores />} />
+        <Route path="minha-conta" element={<MinhaConta />} />
+      </Route>
+
+      {/* Atendimentos — os do IXC esquecidos abertos, e o solucionar em massa. */}
+      <Route
+        path="/atendimentos"
+        element={
+          <Protegida>
+            <Layout modulo={MODULO_ATENDIMENTOS} />
+          </Protegida>
+        }
+      >
+        <Route index element={<Navigate to="abertos" replace />} />
+        <Route path="abertos" element={<AtendimentosAbertos />} />
         <Route path="minha-conta" element={<MinhaConta />} />
       </Route>
 

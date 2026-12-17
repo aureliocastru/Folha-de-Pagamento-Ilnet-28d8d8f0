@@ -17,6 +17,7 @@ export const MODULOS = [
   'os',
   'patrocinio',
   'mapa',
+  'atendimentos',
 ] as const;
 export type ModuloId = (typeof MODULOS)[number];
 
@@ -78,6 +79,9 @@ const MODULO_DA_ROTA: Array<[string, ModuloId[]]> = [
   // O mapa de serviço: as OS abertas e a frota. Mostra nome e endereço de
   // cliente, e por isso é módulo — e não uma tela solta para qualquer login.
   ['mapa', ['mapa']],
+
+  // Os atendimentos do IXC (su_ticket): os abertos e o solucionar em massa.
+  ['atendimentos', ['atendimentos']],
 
   ['contas-abertas', ['contas-pagar']],
   ['pagamentos-feitos', ['contas-pagar']],

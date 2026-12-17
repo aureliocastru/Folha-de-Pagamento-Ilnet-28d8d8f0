@@ -28,6 +28,7 @@ describe('permissões do perfil', () => {
       os: 'nao',
       patrocinio: 'nao',
       mapa: 'nao',
+      atendimentos: 'nao',
     });
   });
 });

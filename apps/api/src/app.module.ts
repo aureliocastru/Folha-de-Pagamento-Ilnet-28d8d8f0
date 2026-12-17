@@ -28,6 +28,7 @@ import { AlmoxarifadoModule } from './almoxarifado/almoxarifado.module';
 import { PontuacaoModule } from './pontuacao/pontuacao.module';
 import { ColaboradorModule } from './colaborador/colaborador.module';
 import { OsModule } from './os/os.module';
+import { AtendimentosModule } from './atendimentos/atendimentos.module';
 import { ContabilidadeModule } from './contabilidade/contabilidade.module';
 import { PatrocinioModule } from './patrocinio/patrocinio.module';
 import { MapaModule } from './mapa/mapa.module';
@@ -70,6 +71,7 @@ import { HealthController } from './health/health.controller';
     PontuacaoModule,
     ColaboradorModule,
     OsModule,
+    AtendimentosModule,
     ContabilidadeModule,
     PatrocinioModule,
     MapaModule,

@@ -2,8 +2,6 @@ import { Module } from '@nestjs/common';
 import { AlmoxarifadoModule } from '../almoxarifado/almoxarifado.module';
 import { IxcModule } from '../ixc/ixc.module';
 import { UsuariosModule } from '../usuarios/usuarios.module';
-import { AtendimentosController } from './atendimentos.controller';
-import { AtendimentosService } from './atendimentos.service';
 import { ConferenciaController } from './conferencia.controller';
 import { ConferenciaService } from './conferencia.service';
 import { FichaDeOsService } from './ficha.service';
@@ -29,7 +27,7 @@ import { TecnicosService } from './tecnicos.service';
  */
 @Module({
   imports: [IxcModule, AlmoxarifadoModule, UsuariosModule],
-  controllers: [MinhasOsController, ConferenciaController, AtendimentosController, OsController],
+  controllers: [MinhasOsController, ConferenciaController, OsController],
   providers: [
     OsDoIxcService,
     TecnicosService,
@@ -41,7 +39,6 @@ import { TecnicosService } from './tecnicos.service';
     MateriaisDeOsService,
     RelatorioOsService,
     OnuDaOsService,
-    AtendimentosService,
   ],
   // O mapa de serviço lê os assuntos e as cidades das OS pelas mesmas leituras.
   // A análise de risco confere por `OsService.contexto` que a OS é do técnico.

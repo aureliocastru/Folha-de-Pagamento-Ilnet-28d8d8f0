@@ -6,6 +6,7 @@ import {
   IconeCartao,
   IconeCarro,
   IconeChaveInglesa,
+  IconeCheckCirculo,
   IconeChave,
   IconeChecklist,
   IconeDia,
@@ -394,8 +395,6 @@ const os: Modulo = {
     // Os modelos de aparelho que vão para cliente e os materiais que se gastam.
     { to: 'materiais', label: 'Lista da OS', icone: IconeEtiqueta },
     { to: 'relatorio', label: 'Relatório do mês', icone: IconePainel },
-    // Os atendimentos do IXC esquecidos como Novo: solucionar em massa.
-    { to: 'atendimentos', label: 'Atendimentos', icone: IconeChecklist },
   ],
 };
 
@@ -485,12 +484,29 @@ const patrocinio: Modulo = {
   ],
 };
 
+/**
+ * Atendimentos — os do IXC (`su_ticket`) que a equipe deixou abertos: listar
+ * por situação e data, e marcar como Solucionado em massa.
+ */
+const atendimentos: Modulo = {
+  id: 'atendimentos',
+  nome: 'Atendimentos',
+  descricao: 'Os atendimentos do IXC esquecidos abertos, e solucionar em massa',
+  base: '/atendimentos',
+  inicio: 'abertos',
+  icone: IconeCheckCirculo,
+  tom: 'bg-teal-500/15 text-teal-300',
+  papeis: ['ADMIN', 'RH', 'VISUALIZADOR'],
+  menu: [{ to: 'abertos', label: 'Abertos', icone: IconeCheckCirculo }],
+};
+
 /** A ordem daqui é a ordem dos cartões na tela de módulos. */
 export const MODULOS: Modulo[] = [
   contasPagar,
   almoxarifado,
   os,
   mapa,
+  atendimentos,
   rh,
   seguranca,
   patrocinio,
@@ -527,6 +543,7 @@ export const MODULO_SEGURANCA = seguranca;
 export const MODULO_PONTUACAO = pontuacao;
 export const MODULO_PATROCINIO = patrocinio;
 export const MODULO_MAPA = mapa;
+export const MODULO_ATENDIMENTOS = atendimentos;
 
 /**
  * A tela do colaborador — a pontuação, o abastecimento e a análise de risco de

@@ -9,7 +9,7 @@ import {
   type AtendimentoAberto,
   type SituacaoAberta,
 } from './atendimentos';
-import { OsDoIxcService } from './os-do-ixc.service';
+import { OsDoIxcService } from '../os/os-do-ixc.service';
 
 /** Quantos atendimentos um pedido de solucionar leva. A tela manda em lotes. */
 export const LOTE_MAXIMO = 50;
