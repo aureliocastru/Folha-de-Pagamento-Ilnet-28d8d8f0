@@ -40,6 +40,12 @@ export class AtendimentosController {
     );
   }
 
+  /** `?ids=1,2,3` — cliente e descrição das linhas que a tela mostra. */
+  @Get('detalhes')
+  detalhes(@Query('ids') ids?: string) {
+    return this.service.detalhes((ids ?? '').split(',').map(Number));
+  }
+
   @Get('amostra')
   amostra() {
     return this.service.amostra();

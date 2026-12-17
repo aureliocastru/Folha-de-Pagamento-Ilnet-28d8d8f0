@@ -1,4 +1,4 @@
-import { useQuery, useQueryClient } from '@tanstack/react-query';
+import { useQueries, useQuery, useQueryClient } from '@tanstack/react-query';
 import { useMemo, useRef, useState } from 'react';
 import {
   Aviso,
@@ -19,12 +19,17 @@ interface Atendimento {
   situacao: string;
   situacaoNome: string;
   titulo: string;
-  descricao: string;
-  cliente: string;
   assunto: string;
   setor: string;
   responsavel: string;
   osAbertas: number[];
+}
+
+/** Cliente e descrição: só das linhas que aparecem, à parte da lista. */
+interface Detalhe {
+  id: number;
+  cliente: string;
+  descricao: string;
 }
 
 interface Resultado {
@@ -110,15 +115,37 @@ export function AtendimentosAbertos({ modo }: { modo: keyof typeof MODOS }) {
   });
 
   const todos = useMemo(() => lista.data ?? [], [lista.data]);
+  const [detalhes, setDetalhes] = useState<Map<number, Detalhe>>(new Map());
   const visiveis = useMemo(() => {
     const t = sem(busca.trim());
     if (!t) return todos;
-    return todos.filter((a) =>
-      sem(
-        `${a.protocolo} ${a.id} ${a.cliente} ${a.titulo} ${a.assunto} ${a.setor} ${a.responsavel} ${a.descricao}`,
-      ).includes(t),
-    );
-  }, [todos, busca]);
+    return todos.filter((a) => {
+      const d = detalhes.get(a.id);
+      return sem(
+        `${a.protocolo} ${a.id} ${d?.cliente ?? ''} ${a.titulo} ${a.assunto} ${a.setor} ${a.responsavel} ${d?.descricao ?? ''}`,
+      ).includes(t);
+    });
+  }, [todos, busca, detalhes]);
+
+  // As linhas na tela, em pedaços de 300: cada pedaço pede cliente e descrição.
+  const naTela = visiveis.slice(0, mostrar);
+  const pedacos: number[][] = [];
+  for (let i = 0; i < naTela.length; i += PAGINA) pedacos.push(naTela.slice(i, i + PAGINA).map((a) => a.id));
+  useQueries({
+    queries: pedacos.map((ids) => ({
+      queryKey: ['atendimentos', 'detalhes', ids.join(',')],
+      queryFn: async () => {
+        const r = (await api.get<Detalhe[]>('/atendimentos/detalhes', { params: { ids: ids.join(',') } })).data;
+        setDetalhes((atual) => {
+          const novo = new Map(atual);
+          for (const d of r) novo.set(d.id, d);
+          return novo;
+        });
+        return r;
+      },
+      staleTime: 10 * 60_000,
+    })),
+  });
 
   const rodando = andamento !== null;
 
@@ -341,7 +368,9 @@ export function AtendimentosAbertos({ modo }: { modo: keyof typeof MODOS }) {
           }
         >
           <ul className="lista-dividida">
-            {visiveis.slice(0, mostrar).map((a) => (
+            {naTela.map((a) => {
+              const d = detalhes.get(a.id);
+              return (
               <li key={a.id} className="linha">
                 <label className="flex cursor-pointer items-start gap-3 px-4 py-2.5 md:px-5">
                   <input
@@ -354,7 +383,7 @@ export function AtendimentosAbertos({ modo }: { modo: keyof typeof MODOS }) {
                   <span className="min-w-0 flex-1">
                     <span className="flex flex-wrap items-center gap-1.5">
                       <span className="text-sm font-medium text-tinta-900">
-                        {a.cliente || a.titulo || `Atendimento ${a.id}`}
+                        {d?.cliente || a.titulo || `Atendimento ${a.id}`}
                       </span>
                       {situacoes.length > 1 && (
                         <Selo tom={a.situacao === 'N' ? 'info' : 'neutro'} pequeno>
@@ -370,13 +399,14 @@ export function AtendimentosAbertos({ modo }: { modo: keyof typeof MODOS }) {
                       {a.responsavel ? ` · ${a.responsavel}` : ''}
                       {a.osAbertas.length > 0 ? ` · O.S. ${a.osAbertas.join(', ')}` : ''}
                     </span>
-                    {a.descricao && (
-                      <span className="block truncate text-[12px] text-tinta-500">{a.descricao}</span>
+                    {d?.descricao && (
+                      <span className="block truncate text-[12px] text-tinta-500">{d.descricao}</span>
                     )}
                   </span>
                 </label>
               </li>
-            ))}
+              );
+            })}
           </ul>
           {visiveis.length > mostrar && (
             <div className="p-3 text-center">

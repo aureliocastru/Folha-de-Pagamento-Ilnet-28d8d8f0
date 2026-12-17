@@ -19,15 +19,33 @@ export const LOTE_MAXIMO = 50;
 /** Quantos PUTs vão ao IXC ao mesmo tempo. */
 const EM_PARALELO = 4;
 
-export interface AtendimentoNaTela extends AtendimentoAberto {
+/**
+ * A linha da lista, leve: são cem mil. Nome do cliente e descrição vêm à
+ * parte (`detalhes`), só das linhas que a tela mostra — trazer tudo de uma vez
+ * eram centenas de consultas ao IXC e dezenas de MB, e a tela não abria.
+ */
+export interface AtendimentoNaTela {
+  id: number;
+  protocolo: string;
+  abertoEm: string;
+  situacao: string;
   situacaoNome: string;
+  titulo: string;
   /** As O.S. ainda abertas deste atendimento (`su_oss_chamado.id_ticket`). */
   osAbertas: number[];
-  cliente: string;
   assunto: string;
   setor: string;
   responsavel: string;
 }
+
+export interface DetalheDoAtendimento {
+  id: number;
+  cliente: string;
+  descricao: string;
+}
+
+/** Quanto vale a lista lida: o bastante para trocar de aba e voltar. */
+const LISTA_VALE_MS = 2 * 60_000;
 
 export interface ResultadoDoSolucionar {
   id: number;
@@ -42,6 +60,7 @@ function motivo(e: unknown): string {
 @Injectable()
 export class AtendimentosService {
   private readonly logger = new Logger(AtendimentosService.name);
+  private readonly lidas = new Map<string, { em: number; dados: Promise<AtendimentoNaTela[]> }>();
 
   constructor(
     private readonly ixc: IxcClient,
@@ -58,9 +77,24 @@ export class AtendimentosService {
     if (pedidas.length === 0) throw new BadRequestException('Escolha ao menos uma situação.');
     if (ate !== undefined && !dataValida(ate)) throw new BadRequestException('Data inválida.');
 
+    const chave = `${[...pedidas].sort().join(',')}|${ate ?? ''}|${os ?? ''}`;
+    const guardada = this.lidas.get(chave);
+    if (guardada && Date.now() - guardada.em < LISTA_VALE_MS) return guardada.dados;
+    const dados = this.lerAbertos(pedidas, ate, os);
+    this.lidas.set(chave, { em: Date.now(), dados });
+    dados.catch(() => this.lidas.delete(chave));
+    return dados;
+  }
+
+  private async lerAbertos(
+    pedidas: SituacaoAberta[],
+    ate?: string,
+    os?: 'com' | 'sem',
+  ): Promise<AtendimentoNaTela[]> {
     // Uma consulta por situação, com a situação no `qtype` — o filtro que o
     // IXC desta base respeita; a data vai no `grid_param`, como nos Pagamentos.
     const grid = ate ? [{ TB: 'su_ticket.data_criacao', OP: '<=', P: `${ate} 23:59:59` }] : undefined;
+    const lendoOs = this.osAbertasPorAtendimento();
     const linhas = (
       await Promise.all(
         pedidas.map((s) =>
@@ -81,7 +115,7 @@ export class AtendimentosService {
     ).flat();
     // A situação é conferida aqui de novo: se o IXC ignorasse o filtro, viriam
     // os solucionados junto, e a tela ofereceria solucionar o que já está.
-    const osAbertas = await this.osAbertasPorAtendimento();
+    const osAbertas = await lendoOs;
     const lista = linhas
       .map(lerAtendimento)
       .filter((a): a is AtendimentoAberto => !!a && pedidas.includes(a.situacao as SituacaoAberta))
@@ -89,21 +123,45 @@ export class AtendimentosService {
       .filter((a) => !os || (os === 'com') === osAbertas.has(a.id))
       .sort((a, b) => a.abertoEm.localeCompare(b.abertoEm) || a.id - b.id);
 
-    const [clientes, assuntos, setores, responsaveis] = await Promise.all([
-      this.nomesDosClientes(lista.map((a) => a.clienteId)),
+    const [assuntos, setores, responsaveis] = await Promise.all([
       this.osDoIxc.nomesDosAssuntos(),
       this.nomesDe('su_ticket_setor', ['setor']),
       this.nomesDe('funcionarios', ['funcionario']),
     ]);
 
     return lista.map((a) => ({
-      ...a,
+      id: a.id,
+      protocolo: a.protocolo,
+      abertoEm: a.abertoEm,
+      situacao: a.situacao,
+      titulo: a.titulo,
       situacaoNome: NOME_DA_SITUACAO[a.situacao] ?? a.situacao,
       osAbertas: osAbertas.get(a.id) ?? [],
-      cliente: clientes.get(a.clienteId) ?? (a.clienteId ? `Cliente ${a.clienteId}` : ''),
       assunto: assuntos.get(a.assuntoId) ?? '',
       setor: setores.get(a.setorId) ?? '',
       responsavel: responsaveis.get(a.responsavelId) ?? '',
+    }));
+  }
+
+  /** Cliente e descrição das linhas que a tela mostra — até 300 por pedido. */
+  async detalhes(ids: number[]): Promise<DetalheDoAtendimento[]> {
+    const unicos = [...new Set(ids)].filter((id) => Number.isInteger(id) && id > 0).slice(0, 300);
+    if (unicos.length === 0) return [];
+    const res = await this.ixc.list<Record<string, unknown>>('su_ticket', {
+      qtype: 'su_ticket.id',
+      query: '0',
+      oper: '>',
+      rp: unicos.length,
+      gridParam: [{ TB: 'su_ticket.id', OP: 'IN', P: unicos.join(',') }],
+    });
+    const linhas = res.registros
+      .map(lerAtendimento)
+      .filter((a): a is AtendimentoAberto => !!a && unicos.includes(a.id));
+    const clientes = await this.nomesDosClientes(linhas.map((a) => a.clienteId));
+    return linhas.map((a) => ({
+      id: a.id,
+      cliente: clientes.get(a.clienteId) ?? (a.clienteId ? `Cliente ${a.clienteId}` : ''),
+      descricao: a.descricao,
     }));
   }
 
@@ -170,6 +228,8 @@ export class AtendimentosService {
       throw new BadRequestException(`No máximo ${LOTE_MAXIMO} por vez.`);
     }
 
+    // O que mudou não pode voltar à tela pela lista guardada.
+    this.lidas.clear();
     const resultados: ResultadoDoSolucionar[] = [];
     for (let i = 0; i < unicos.length; i += EM_PARALELO) {
       const lote = unicos.slice(i, i + EM_PARALELO);
