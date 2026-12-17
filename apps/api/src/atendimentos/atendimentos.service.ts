@@ -65,7 +65,7 @@ export class AtendimentosService {
               sortorder: 'asc',
               ...(grid ? { gridParam: grid } : {}),
             },
-            { pageSize: 1000, maxPages: 50 },
+            { pageSize: 1000, maxPages: 300 },
           ),
         ),
       )
