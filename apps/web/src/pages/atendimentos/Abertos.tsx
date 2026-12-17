@@ -70,7 +70,7 @@ const MODOS = {
 } as const;
 
 /** O que vai ao IXC por pedido — o limite da API. */
-const LOTE = 50;
+const LOTE = 100;
 /** Linhas desenhadas de uma vez; o resto aparece em "Mostrar mais". */
 const PAGINA = 300;
 

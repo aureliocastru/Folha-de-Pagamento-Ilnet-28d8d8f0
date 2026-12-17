@@ -15,9 +15,9 @@ import {
 import { OsDoIxcService } from '../os/os-do-ixc.service';
 
 /** Quantos atendimentos um pedido de solucionar leva. A tela manda em lotes. */
-export const LOTE_MAXIMO = 50;
-/** Quantos PUTs vão ao IXC ao mesmo tempo. */
-const EM_PARALELO = 4;
+export const LOTE_MAXIMO = 100;
+/** Quantas interações vão ao IXC ao mesmo tempo. */
+const EM_PARALELO = 8;
 
 /**
  * A linha da lista, leve: são cem mil. Nome do cliente e descrição vêm à
@@ -61,6 +61,7 @@ function motivo(e: unknown): string {
 export class AtendimentosService {
   private readonly logger = new Logger(AtendimentosService.name);
   private readonly lidas = new Map<string, { em: number; dados: Promise<AtendimentoNaTela[]> }>();
+  private os: { em: number; dados: Promise<Map<number, number[]>> } | null = null;
 
   constructor(
     private readonly ixc: IxcClient,
@@ -230,47 +231,102 @@ export class AtendimentosService {
 
     // O que mudou não pode voltar à tela pela lista guardada.
     this.lidas.clear();
-    const resultados: ResultadoDoSolucionar[] = [];
-    for (let i = 0; i < unicos.length; i += EM_PARALELO) {
-      const lote = unicos.slice(i, i + EM_PARALELO);
-      resultados.push(...(await Promise.all(lote.map((id) => this.mudarUm(id, para)))));
+
+    // O lote inteiro é lido de uma vez (um IN), e as O.S. abertas também —
+    // eram quatro consultas por atendimento, uma atrás da outra.
+    const [antes, osAbertas] = await Promise.all([
+      this.atendimentosPorId(unicos),
+      this.osAbertasRecentes(),
+    ]);
+
+    const resultados = new Map<number, ResultadoDoSolucionar>();
+    const gravar: Array<Record<string, unknown>> = [];
+    for (const id of unicos) {
+      const linha = antes.get(id);
+      if (!linha) {
+        resultados.set(id, { id, ok: false, motivo: 'não achado no IXC' });
+        continue;
+      }
+      const situacao = String(linha.su_status ?? '');
+      const os = osAbertas.get(id) ?? [];
+      if (situacao === para) {
+        resultados.set(id, { id, ok: true, motivo: `já estava ${NOME_DA_SITUACAO[para]}` });
+      } else if (!SITUACOES_ABERTAS.includes(situacao as SituacaoAberta)) {
+        resultados.set(id, { id, ok: false, motivo: `está ${NOME_DA_SITUACAO[situacao] ?? situacao}` });
+      } else if (para === 'S' && os.length > 0) {
+        resultados.set(id, { id, ok: false, motivo: `tem O.S. aberta (${os.join(', ')})` });
+      } else if (para === 'EP' && os.length === 0) {
+        resultados.set(id, { id, ok: false, motivo: 'não tem O.S. aberta' });
+      } else {
+        gravar.push(linha);
+      }
     }
-    return resultados;
+
+    const texto = para === 'S' ? MENSAGEM_DE_SOLUCAO : MENSAGEM_DE_OS_ABERTA;
+    const enviados: number[] = [];
+    for (let i = 0; i < gravar.length; i += EM_PARALELO) {
+      await Promise.all(
+        gravar.slice(i, i + EM_PARALELO).map(async (linha) => {
+          const id = Number(linha.id);
+          try {
+            await this.ixc.create('su_mensagens', interacaoQueMuda(linha, para, texto));
+            enviados.push(id);
+          } catch (e) {
+            resultados.set(id, { id, ok: false, motivo: motivo(e) });
+          }
+        }),
+      );
+    }
+
+    // O IXC responde "ok" mesmo quando não grava: só conta o que voltou mudado.
+    const depois = enviados.length ? await this.atendimentosPorId(enviados) : new Map();
+    for (const id of enviados) {
+      const agora = String(depois.get(id)?.su_status ?? '');
+      if (agora === para) {
+        resultados.set(id, { id, ok: true });
+      } else {
+        this.logger.warn(`Atendimento ${id}: IXC aceitou e continuou ${agora || 'sem situação'}.`);
+        resultados.set(id, {
+          id,
+          ok: false,
+          motivo: `o IXC não gravou (continua ${NOME_DA_SITUACAO[agora] ?? agora})`,
+        });
+      }
+    }
+    this.logger.log(`Atendimentos → ${para}: ${enviados.length} gravados de ${unicos.length}.`);
+    return unicos.map((id) => resultados.get(id) as ResultadoDoSolucionar);
   }
 
-  private async mudarUm(id: number, para: 'S' | 'EP'): Promise<ResultadoDoSolucionar> {
-    try {
-      const linha = await this.ixc.getById<Record<string, unknown>>('su_ticket', 'su_ticket.id', id);
-      if (!linha) return { id, ok: false, motivo: 'não achado no IXC' };
-      const antes = String(linha.su_status ?? '');
-      if (antes === para) return { id, ok: true, motivo: `já estava ${NOME_DA_SITUACAO[para]}` };
-      if (!SITUACOES_ABERTAS.includes(antes as SituacaoAberta)) {
-        return { id, ok: false, motivo: `está ${NOME_DA_SITUACAO[antes] ?? antes}` };
-      }
-      const os = await this.osAbertasDoAtendimento(id);
-      if (para === 'S' && os.length > 0) {
-        return { id, ok: false, motivo: `tem O.S. aberta (${os.join(', ')})` };
-      }
-      if (para === 'EP' && os.length === 0) {
-        return { id, ok: false, motivo: 'não tem O.S. aberta' };
-      }
-
-      await this.ixc.create(
-        'su_mensagens',
-        interacaoQueMuda(linha, para, para === 'S' ? MENSAGEM_DE_SOLUCAO : MENSAGEM_DE_OS_ABERTA),
-      );
-
-      const depois = await this.ixc.getById<Record<string, unknown>>('su_ticket', 'su_ticket.id', id);
-      const agora = String(depois?.su_status ?? '');
-      if (agora !== para) {
-        this.logger.warn(`Atendimento ${id}: IXC aceitou e continuou ${agora || 'sem situação'}.`);
-        return { id, ok: false, motivo: `o IXC não gravou (continua ${NOME_DA_SITUACAO[agora] ?? agora})` };
-      }
-      this.logger.log(`Atendimento ${id}: ${antes} → ${para}.`);
-      return { id, ok: true };
-    } catch (e) {
-      return { id, ok: false, motivo: motivo(e) };
+  /** Os atendimentos pedidos, crus, numa consulta só (IN). */
+  private async atendimentosPorId(ids: number[]): Promise<Map<number, Record<string, unknown>>> {
+    const res = await this.ixc.list<Record<string, unknown>>('su_ticket', {
+      qtype: 'su_ticket.id',
+      query: '0',
+      oper: '>',
+      rp: ids.length,
+      gridParam: [{ TB: 'su_ticket.id', OP: 'IN', P: ids.join(',') }],
+    });
+    const pedidos = new Set(ids);
+    const porId = new Map<number, Record<string, unknown>>();
+    for (const l of res.registros) {
+      const id = Number(l.id);
+      if (pedidos.has(id)) porId.set(id, l);
     }
+    return porId;
+  }
+
+  /**
+   * As O.S. abertas, lidas há no máximo 30 s. Os lotes vêm um atrás do outro,
+   * e a O.S. que alguém abriu nesse meio-tempo cai no lote seguinte — o
+   * risco de solucionar um atendimento que acabou de ganhar O.S. é de 30 s.
+   */
+  private async osAbertasRecentes(): Promise<Map<number, number[]>> {
+    if (!this.os || Date.now() - this.os.em > 30_000) {
+      const dados = this.osAbertasPorAtendimento();
+      this.os = { em: Date.now(), dados };
+      dados.catch(() => (this.os = null));
+    }
+    return this.os.dados;
   }
 
   /** ticket → as O.S. dele que não estão finalizadas nem canceladas. Uma leitura só. */
@@ -296,18 +352,6 @@ export class AtendimentosService {
       porTicket.set(ticket, lista);
     }
     return porTicket;
-  }
-
-  private async osAbertasDoAtendimento(id: number): Promise<number[]> {
-    const res = await this.ixc.list<Record<string, unknown>>('su_oss_chamado', {
-      qtype: 'su_oss_chamado.id_ticket',
-      query: String(id),
-      oper: '=',
-      rp: 100,
-    });
-    return res.registros
-      .filter((l) => Number(l.id_ticket) === id && osEstaAberta(l))
-      .map((l) => Number(l.id));
   }
 
   /** id → nome dos clientes, em lotes de IN — são centenas de atendimentos. */
