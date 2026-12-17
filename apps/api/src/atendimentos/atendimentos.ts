@@ -72,5 +72,9 @@ export function dataValida(d: string | undefined): d is string {
  * situação apagaria o resto.
  */
 export function corpoSolucionado(linha: Record<string, unknown>): Record<string, unknown> {
-  return { ...linha, su_status: 'S' };
+  // A leitura devolve campo vazio como null, e a gravação o recusa ("must be
+  // of the type string, null given" no atendimento 2, em 17/12/2026).
+  const corpo: Record<string, unknown> = {};
+  for (const [campo, valor] of Object.entries(linha)) corpo[campo] = valor ?? '';
+  return { ...corpo, su_status: 'S' };
 }

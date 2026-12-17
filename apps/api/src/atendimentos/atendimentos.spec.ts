@@ -7,6 +7,14 @@ describe('atendimentos do IXC', () => {
     expect(linha.su_status).toBe('N');
   });
 
+  it('campo vazio vai como texto vazio, e não null', () => {
+    expect(corpoSolucionado({ id: '2', id_wfl_processo: null, su_status: 'N' })).toEqual({
+      id: '2',
+      id_wfl_processo: '',
+      su_status: 'S',
+    });
+  });
+
   it('lê a linha crua do su_ticket', () => {
     expect(
       lerAtendimento({
