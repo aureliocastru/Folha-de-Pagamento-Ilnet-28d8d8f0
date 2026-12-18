@@ -57,6 +57,11 @@ function motivo(e: unknown): string {
   return e instanceof Error ? e.message : String(e);
 }
 
+/** A recusa do nginx/firewall na frente do IXC, não do próprio IXC. */
+function eBloqueioDoFirewall(e: unknown): boolean {
+  return /HTTP 403\b/.test(motivo(e));
+}
+
 @Injectable()
 export class AtendimentosService {
   private readonly logger = new Logger(AtendimentosService.name);
@@ -268,11 +273,26 @@ export class AtendimentosService {
       await Promise.all(
         gravar.slice(i, i + EM_PARALELO).map(async (linha) => {
           const id = Number(linha.id);
+          const interacao = interacaoQueMuda(linha, para, texto);
           try {
-            await this.ixc.create('su_mensagens', interacaoQueMuda(linha, para, texto));
+            await this.ixc.create('su_mensagens', interacao);
             enviados.push(id);
           } catch (e) {
-            resultados.set(id, { id, ok: false, motivo: motivo(e) });
+            // O nginx do IXC barra (403, página HTML) quando o texto original do
+            // atendimento, que vai em mensagem_ticket, parece ataque ao firewall
+            // (HTML, aspas, SQL...). Esse campo só repete o que já está no
+            // atendimento: tenta de novo sem ele.
+            if (!eBloqueioDoFirewall(e)) {
+              resultados.set(id, { id, ok: false, motivo: motivo(e) });
+              return;
+            }
+            try {
+              await this.ixc.create('su_mensagens', { ...interacao, mensagem_ticket: '' });
+              this.logger.warn(`Atendimento ${id}: 403 do IXC; gravado sem o texto original.`);
+              enviados.push(id);
+            } catch (e2) {
+              resultados.set(id, { id, ok: false, motivo: motivo(e2) });
+            }
           }
         }),
       );
