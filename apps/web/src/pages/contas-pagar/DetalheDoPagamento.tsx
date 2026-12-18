@@ -195,6 +195,8 @@ export function DetalheDoPagamento({
           descricao={pagamento.observacao?.trim().slice(0, 80) || 'Nota fiscal'}
         />
 
+        <EstornarPagamento pagamento={pagamento} onEstornado={onFechar} />
+
         <div className="mt-6 flex justify-end">
           <button onClick={onFechar} className="btn btn-neutro">
             Fechar
@@ -202,6 +204,105 @@ export function DetalheDoPagamento({
         </div>
       </div>
     </Janela>
+  );
+}
+
+/**
+ * Desfaz o pagamento: o "Estornar" da aba Pagamentos do título no IXC. O
+ * título volta a ficar aberto e reaparece na lista de contas em aberto.
+ *
+ * Provado em 18/11/2026 no título de teste 38328. Só para o administrador, e
+ * com uma confirmação antes, porque mexe no que já entrou em relatório.
+ */
+function EstornarPagamento({
+  pagamento,
+  onEstornado,
+}: {
+  pagamento: PagamentoFeito;
+  onEstornado: () => void;
+}) {
+  const qc = useQueryClient();
+  const { usuario } = useAuth();
+  const [confirmando, setConfirmando] = useState(false);
+  const [avisos, setAvisos] = useState<string[] | null>(null);
+
+  const estornar = useMutation({
+    mutationFn: async () =>
+      (
+        await api.post<{ estornado: number; avisos: string[] }>(
+          `/contas-abertas/${pagamento.idFnApagar}/estornar`,
+        )
+      ).data,
+    onSuccess: (r) => {
+      void qc.invalidateQueries({ queryKey: ['pagamentos-feitos'] });
+      void qc.invalidateQueries({ queryKey: ['contas-abertas'] });
+      if (r.avisos.length) setAvisos(r.avisos);
+      else onEstornado();
+    },
+  });
+
+  if (usuario?.role !== 'ADMIN' || pagamento.parcial) return null;
+
+  if (avisos) {
+    return (
+      <div className="mt-4 rounded-2xl bg-amber-50 px-4 py-3 text-sm text-amber-900">
+        <p className="font-semibold">Estornado. O título voltou para as contas em aberto.</p>
+        <ul className="mt-2 list-disc space-y-1 pl-5">
+          {avisos.map((a) => (
+            <li key={a}>{a}</li>
+          ))}
+        </ul>
+      </div>
+    );
+  }
+
+  if (!confirmando) {
+    return (
+      <div className="mt-4">
+        <button
+          type="button"
+          onClick={() => {
+            estornar.reset();
+            setConfirmando(true);
+          }}
+          className="btn btn-perigo btn-p"
+        >
+          Estornar pagamento
+        </button>
+      </div>
+    );
+  }
+
+  return (
+    <div className="mt-4 rounded-xl border-2 border-rose-500 bg-rose-500/10 p-3">
+      <p className="text-sm font-semibold text-tinta-900">
+        Estornar o pagamento de {formatBRL(pagamento.valorPago)}?
+      </p>
+      <p className="mt-1 text-sm text-tinta-700">
+        A baixa sai do IXC e a conta volta para as contas em aberto.
+      </p>
+      {estornar.isError && (
+        <p className="mt-2 text-sm text-rose-600">{mensagemErro(estornar.error)}</p>
+      )}
+      <div className="mt-3 flex flex-wrap justify-end gap-2">
+        <button
+          type="button"
+          onClick={() => setConfirmando(false)}
+          disabled={estornar.isPending}
+          className="btn btn-neutro btn-p"
+        >
+          Cancelar
+        </button>
+        <button
+          type="button"
+          onClick={() => estornar.mutate()}
+          disabled={estornar.isPending}
+          className="btn btn-perigo btn-p"
+        >
+          {estornar.isPending ? 'Estornando no IXC…' : 'Sim, estornar'}
+        </button>
+      </div>
+    </div>
   );
 }
 
