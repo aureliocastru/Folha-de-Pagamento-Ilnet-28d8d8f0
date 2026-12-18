@@ -17,6 +17,7 @@ import {
 } from './dto/perfil.dto';
 import { AtualizarUsuarioDto, CriarUsuarioDto } from './dto/usuario.dto';
 import { type ColaboradorDoLogin, VinculoDoLoginService } from './vinculo-do-login.service';
+import { IgualAoIxcService } from './igual-ao-ixc.service';
 
 /** Nunca devolva o hash da senha na lista. */
 const CAMPOS = {
@@ -30,6 +31,7 @@ const CAMPOS = {
   minhaArea: true,
   podePagar: true,
   rascunhoDeAcesso: true,
+  acessoNovo: true,
   createdAt: true,
   updatedAt: true,
 } as const;
@@ -40,9 +42,21 @@ type LinhaDoUsuario = Prisma.UserGetPayload<{ select: typeof CAMPOS }>;
  * O login como a tela o recebe: com o colaborador que ele é — ligado à mão ou
  * achado pelo nome.
  */
-function paraTela(linha: LinhaDoUsuario, colaborador: ColaboradorDoLogin | null = null) {
-  const { rascunhoDeAcesso, ...resto } = linha;
-  return { ...resto, rascunho: lerRascunho(rascunhoDeAcesso), colaborador };
+function paraTela(
+  linha: LinhaDoUsuario,
+  colaborador: ColaboradorDoLogin | null = null,
+  foraDoIxc: boolean | null = null,
+) {
+  const { rascunhoDeAcesso, acessoNovo, ...resto } = linha;
+  return {
+    ...resto,
+    rascunho: lerRascunho(rascunhoDeAcesso),
+    colaborador,
+    // Não é usuário do IXC: a tela marca com alerta. Null = o IXC não respondeu.
+    foraDoIxc,
+    // Trocado para o do IXC e a pessoa ainda não viu o aviso. A senha não sai daqui.
+    avisoPendente: !!acessoNovo,
+  };
 }
 
 const CUSTO_HASH = 10;
@@ -54,6 +68,7 @@ export class UsuariosService {
   constructor(
     private readonly prisma: PrismaService,
     private readonly vinculos: VinculoDoLoginService,
+    private readonly igualAoIxc: IgualAoIxcService,
   ) {}
 
   /**
@@ -65,14 +80,15 @@ export class UsuariosService {
   }
 
   async listar() {
-    const [linhas, vinculos] = await Promise.all([
+    const [linhas, vinculos, foraDoIxc] = await Promise.all([
       this.prisma.user.findMany({
         select: CAMPOS,
         orderBy: [{ ativo: 'desc' }, { nome: 'asc' }],
       }),
       this.vinculos.todos(),
+      this.igualAoIxc.foraDoIxc(),
     ]);
-    return linhas.map((l) => paraTela(l, vinculos.get(l.id)));
+    return linhas.map((l) => paraTela(l, vinculos.get(l.id), foraDoIxc.get(l.id) ?? null));
   }
 
   /** Os colaboradores ativos da casa, para escolher de quem é um login. */

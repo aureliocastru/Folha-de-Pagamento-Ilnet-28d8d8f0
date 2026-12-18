@@ -87,7 +87,8 @@ describe('o serviço de usuários', () => {
       $transaction: jest.fn((f: (t: typeof tx) => unknown) => f(tx)),
     };
     const vinculos = { todos: jest.fn(), doLogin: jest.fn().mockResolvedValue(null) };
-    const service = new UsuariosService(prisma as never, vinculos as never);
+    const igualAoIxc = { foraDoIxc: jest.fn().mockResolvedValue(new Map()) };
+    const service = new UsuariosService(prisma as never, vinculos as never, igualAoIxc as never);
     return { service, gravado, tx };
   }
 

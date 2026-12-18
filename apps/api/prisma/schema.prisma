@@ -57,6 +57,12 @@ model User {
   /// Foi esvaziada e nada mais a grava.
   senhaCifrada String? @map("senha_cifrada")
 
+  /// O usuário e a senha novos, iguais ao IXC, até a pessoa ver o aviso
+  /// (18/12/2026). Guarda a senha nova cifrada (ver `cifra-de-senha.ts`) e o
+  /// e-mail e o hash de antes, que continuam entrando até o aviso ser visto.
+  /// Null = nada esperando.
+  acessoNovo Json? @map("acesso_novo")
+
   /// Pode pagar contas (pelo banco ou em mãos). Abrir o Contas a Pagar não
   /// basta; o administrador sempre pode.
   podePagar Boolean @default(false) @map("pode_pagar")
