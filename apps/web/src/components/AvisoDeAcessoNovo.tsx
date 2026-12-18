@@ -5,7 +5,8 @@ import { useAuth } from '../lib/auth';
 /**
  * O aviso grande do login trocado para o do IXC (18/12/2026): mostra o usuário
  * e a senha novos da própria pessoa, para ela tirar print. Não fecha clicando
- * fora — só no botão, e o botão apaga a cópia da senha no servidor.
+ * fora — só no botão, e o botão apaga a cópia da senha no servidor. As cores
+ * são fixas, e não as do tema: no escuro o texto sumia no fundo claro do aviso.
  */
 export function AvisoDeAcessoNovo() {
   const { usuario } = useAuth();
@@ -32,34 +33,34 @@ export function AvisoDeAcessoNovo() {
       aria-labelledby="acesso-novo-titulo"
       className="fixed inset-0 z-[200] flex items-center justify-center bg-black/85 p-4"
     >
-      <div className="w-full max-w-lg rounded-2xl border-4 border-amber-400 bg-white p-6 text-center shadow-2xl dark:bg-tinta-900">
+      <div className="w-full max-w-lg rounded-2xl border-4 border-amber-400 bg-[#ffffff] p-6 text-center shadow-2xl">
         <div className="mb-2 text-5xl" aria-hidden>
           ⚠️
         </div>
-        <h2 id="acesso-novo-titulo" className="text-2xl font-bold text-tinta-900 dark:text-white">
+        <h2 id="acesso-novo-titulo" className="text-2xl font-bold text-[#111827]">
           Seu acesso mudou
         </h2>
-        <p className="mt-2 text-base text-tinta-700 dark:text-tinta-200">
+        <p className="mt-2 text-base text-[#374151]">
           Agora você entra com o mesmo usuário do IXC.{' '}
           <strong>Tire um print desta tela agora.</strong>
         </p>
 
-        <dl className="mt-5 space-y-3 rounded-xl bg-amber-50 p-4 text-left dark:bg-amber-500/10">
+        <dl className="mt-5 space-y-3 rounded-xl bg-amber-50 p-4 text-left">
           <div>
-            <dt className="text-sm font-medium text-tinta-600 dark:text-tinta-300">Usuário</dt>
-            <dd className="select-all break-all font-mono text-2xl font-bold text-tinta-900 dark:text-white">
+            <dt className="text-sm font-medium text-[#4b5563]">Usuário</dt>
+            <dd className="select-all break-all font-mono text-2xl font-bold text-[#111827]">
               {acesso.usuario}
             </dd>
           </div>
           <div>
-            <dt className="text-sm font-medium text-tinta-600 dark:text-tinta-300">Senha</dt>
-            <dd className="select-all break-all font-mono text-2xl font-bold text-tinta-900 dark:text-white">
+            <dt className="text-sm font-medium text-[#4b5563]">Senha</dt>
+            <dd className="select-all break-all font-mono text-2xl font-bold text-[#111827]">
               {acesso.senha}
             </dd>
           </div>
         </dl>
 
-        <p className="mt-4 text-sm text-tinta-600 dark:text-tinta-300">
+        <p className="mt-4 text-sm text-[#4b5563]">
           Depois de fechar, esta senha não aparece mais. Para trocar, use "Trocar minha senha".
         </p>
 
