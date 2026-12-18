@@ -27,6 +27,7 @@ import {
 } from './acessos/acesso';
 import { BarraDeAplicar } from './acessos/BarraDeAplicar';
 import { FichaDoLogin } from './acessos/FichaDoLogin';
+import { IgualAoIxc } from './acessos/IgualAoIxc';
 import { OQueVe, SeletorDePerfil } from './acessos/pecas';
 import { Perfis } from './acessos/Perfis';
 import { SenhaDoLogin } from './acessos/SenhaDoLogin';
@@ -222,9 +223,12 @@ function Pessoas({
           aria-label="Procurar login"
           autoComplete="off"
         />
-        <button onClick={onNovo} className="btn btn-primario">
-          Novo login
-        </button>
+        <div className="flex gap-2">
+          <IgualAoIxc />
+          <button onClick={onNovo} className="btn btn-primario">
+            Novo login
+          </button>
+        </div>
       </div>
 
       {!logins && <Carregando />}
@@ -269,6 +273,16 @@ function Pessoas({
                       <Selo tom="info">Paga contas</Selo>
                     )}
                     {falta && <Selo tom="atencao">Falta aplicar</Selo>}
+                    {u.foraDoIxc && (
+                      <Selo tom="erro" titulo="Este login não é o de nenhum usuário ativo do IXC. A troca não mexeu nele.">
+                        ⚠ Não é do IXC
+                      </Selo>
+                    )}
+                    {u.avisoPendente && (
+                      <Selo tom="info" titulo="Ainda não viu o aviso com o usuário e a senha novos.">
+                        Aviso não visto
+                      </Selo>
+                    )}
                   </div>
                   <div className="truncate text-xs text-tinta-400">{u.email}</div>
                   <ColaboradorDoLogin usuario={u} />

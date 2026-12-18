@@ -3,6 +3,7 @@ import React from 'react';
 import ReactDOM from 'react-dom/client';
 import { BrowserRouter } from 'react-router-dom';
 import App from './App';
+import { AvisoDeAcessoNovo } from './components/AvisoDeAcessoNovo';
 import { AvisoDeVersaoNova } from './components/AvisoDeVersaoNova';
 import { BlocoDeNotas } from './components/BlocoDeNotas';
 import './index.css';
@@ -27,6 +28,7 @@ ReactDOM.createRoot(document.getElementById('root')!).render(
               abre depois de entrar. Ver o `BlocoDeNotas`. */}
           <BlocoDeNotas />
           <AvisoDeVersaoNova />
+          <AvisoDeAcessoNovo />
         </AuthProvider>
       </BrowserRouter>
     </QueryClientProvider>

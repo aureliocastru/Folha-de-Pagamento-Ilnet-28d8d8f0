@@ -18,6 +18,7 @@ import {
   CriarUsuarioDto,
   TrocarSenhaDto,
 } from './dto/usuario.dto';
+import { IgualAoIxcService } from './igual-ao-ixc.service';
 import { UsuariosService } from './usuarios.service';
 
 /** Id de quem está logado (o JwtStrategy põe o usuário na requisição). */
@@ -31,7 +32,25 @@ function nomeDoLogado(req: Request): string {
 
 @Controller('usuarios')
 export class UsuariosController {
-  constructor(private readonly usuarios: UsuariosService) {}
+  constructor(
+    private readonly usuarios: UsuariosService,
+    private readonly igualAoIxc: IgualAoIxcService,
+  ) {}
+
+  /** O aviso do usuário e da senha novos da própria pessoa, enquanto não foi visto. */
+  @Roles(UserRole.ADMIN, UserRole.RH, UserRole.VISUALIZADOR, UserRole.TECNICO)
+  @Get('eu/acesso-novo')
+  async meuAcessoNovo(@Req() req: Request) {
+    return { acesso: await this.igualAoIxc.meu(idDoLogado(req)) };
+  }
+
+  @Roles(UserRole.ADMIN, UserRole.RH, UserRole.VISUALIZADOR, UserRole.TECNICO)
+  @Post('eu/acesso-novo/visto')
+  @HttpCode(200)
+  async acessoNovoVisto(@Req() req: Request) {
+    await this.igualAoIxc.visto(idDoLogado(req));
+    return { ok: true };
+  }
 
   /**
    * Trocar a própria senha vale para qualquer perfil.
@@ -68,6 +87,21 @@ export class UsuariosController {
   @Get('colaboradores')
   colaboradores() {
     return this.usuarios.colaboradores();
+  }
+
+  // --- Login igual ao do IXC ---
+
+  @Roles(UserRole.ADMIN)
+  @Get('igual-ao-ixc')
+  previaIgualAoIxc() {
+    return this.igualAoIxc.previa();
+  }
+
+  @Roles(UserRole.ADMIN)
+  @Post('igual-ao-ixc')
+  @HttpCode(200)
+  aplicarIgualAoIxc(@Req() req: Request) {
+    return this.igualAoIxc.aplicar(nomeDoLogado(req));
   }
 
   // --- Perfis de acesso (antes das rotas com `:id`) ---

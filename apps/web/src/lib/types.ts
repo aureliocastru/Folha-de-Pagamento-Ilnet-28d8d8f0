@@ -46,6 +46,10 @@ export interface UsuarioAdmin extends Usuario {
   colaborador: ColaboradorDoLogin | null;
   /** Mudanças de acesso marcadas e ainda não aplicadas. Null = nenhuma. */
   rascunho?: RascunhoDeAcesso | null;
+  /** Não é usuário do IXC: a lista marca com alerta. Null = o IXC não respondeu. */
+  foraDoIxc?: boolean | null;
+  /** Trocado para o login do IXC e a pessoa ainda não viu o aviso. */
+  avisoPendente?: boolean;
   createdAt: string;
   updatedAt: string;
 }
