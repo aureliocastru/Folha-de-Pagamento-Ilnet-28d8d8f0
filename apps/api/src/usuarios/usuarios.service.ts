@@ -455,7 +455,7 @@ export class UsuariosService {
             : 'Esse colaborador já está ligado a outro login.',
         );
       }
-      return new ConflictException('Já existe um login com esse e-mail');
+      return new ConflictException('Já existe um login com esse usuário');
     }
     return err as Error;
   }

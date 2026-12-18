@@ -4,7 +4,6 @@ import {
   ArrayMaxSize,
   IsArray,
   IsBoolean,
-  IsEmail,
   IsEnum,
   IsIn,
   IsOptional,
@@ -23,8 +22,10 @@ export class CriarUsuarioDto {
   @MinLength(2)
   nome!: string;
 
+  /** O usuário com que se entra: um e-mail ou qualquer nome. */
   @Transform(email)
-  @IsEmail({}, { message: 'E-mail inválido' })
+  @IsString()
+  @MinLength(2, { message: 'O usuário precisa de pelo menos 2 letras' })
   email!: string;
 
   @IsString()
@@ -74,7 +75,8 @@ export class AtualizarUsuarioDto {
 
   @IsOptional()
   @Transform(email)
-  @IsEmail({}, { message: 'E-mail inválido' })
+  @IsString()
+  @MinLength(2, { message: 'O usuário precisa de pelo menos 2 letras' })
   email?: string;
 
   @IsOptional()

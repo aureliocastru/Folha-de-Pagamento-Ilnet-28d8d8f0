@@ -69,11 +69,11 @@ export function Login() {
         )}
 
         <label className="rotulo" htmlFor="email">
-          E-mail
+          Usuário
         </label>
         <input
           id="email"
-          type="email"
+          type="text"
           value={email}
           onChange={(e) => setEmail(e.target.value)}
           required
@@ -83,7 +83,7 @@ export function Login() {
           autoCapitalize="none"
           spellCheck={false}
           className="campo mb-5"
-          placeholder="voce@empresa.com"
+          placeholder="seu usuário ou e-mail"
         />
 
         <label className="rotulo" htmlFor="senha">
