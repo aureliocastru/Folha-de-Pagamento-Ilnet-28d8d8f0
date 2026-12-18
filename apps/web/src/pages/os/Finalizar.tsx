@@ -816,14 +816,14 @@ function JanelaDoApp({
             {[...app.motivos, 'outro'].map((m) => (
               <label key={m} className="flex items-center gap-2 text-[14px] text-tinta-700">
                 <input type="radio" name={`sem-app-${app.codigo}`} checked={escolha === m} onChange={() => setEscolha(m)} />
-                {m === 'outro' ? 'Outro motivo' : m}
+                {m === 'outro' ? (app.obrigatorio ? 'Escrever o que aconteceu' : 'Outro motivo') : m}
               </label>
             ))}
             {escolha === 'outro' && (
               <input
                 value={outro}
                 onChange={(e) => setOutro(e.target.value.slice(0, 300))}
-                placeholder="Diga o motivo"
+                placeholder={app.obrigatorio ? 'Escreva o que aconteceu: por que não instalou' : 'Diga o motivo'}
                 className="campo"
                 aria-label="Outro motivo"
               />

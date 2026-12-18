@@ -765,7 +765,10 @@ export const APPS_DA_FINALIZACAO = [
   {
     codigo: 'SAC',
     nome: 'SAC',
-    motivos: ['O cliente já tinha', 'O aparelho do cliente não aceita'],
+    // Sem motivo pronto para não instalar (pedido de 18/12/2026): o técnico
+    // escreve o que aconteceu, e o texto dele é o resultado na Instalação SAC.
+    // O "já tinha" fica, porque pede a foto do app.
+    motivos: ['O cliente já tinha'],
     obrigatorio: 'o cliente precisa dele para pagar',
     motivosComFoto: ['O cliente já tinha'],
   },

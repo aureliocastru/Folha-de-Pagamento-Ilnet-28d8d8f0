@@ -627,7 +627,7 @@ describe('o passo dos apps', () => {
       {
         codigo: 'SAC',
         nome: 'SAC',
-        motivos: ['O cliente já tinha', 'O aparelho do cliente não aceita'],
+        motivos: ['O cliente já tinha'],
         obrigatorio: 'o cliente precisa dele para pagar',
         motivosComFoto: ['O cliente já tinha'],
       },
