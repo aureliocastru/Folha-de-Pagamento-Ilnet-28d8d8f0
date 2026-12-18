@@ -83,7 +83,7 @@ export function FichaDoLogin({
 
   const valido =
     nome.trim().length >= 2 &&
-    email.includes('@') &&
+    email.trim().length >= 2 &&
     (!!usuario || (senha.length >= 8 && acesso !== '' && !jaEntra));
 
   const salvar = useMutation({
@@ -176,16 +176,18 @@ export function FichaDoLogin({
           </div>
           <div>
             <label className="rotulo" htmlFor="login-email">
-              E-mail (é com ele que se entra)
+              Usuário (é com ele que se entra)
             </label>
             <input
               id="login-email"
-              type="email"
+              type="text"
               value={email}
               onChange={(e) => setEmail(e.target.value)}
               className="campo"
-              placeholder="maria@empresa.com"
+              placeholder="Ex.: maria ou maria@empresa.com"
               autoComplete="off"
+              autoCapitalize="none"
+              spellCheck={false}
             />
           </div>
           {!usuario && (
