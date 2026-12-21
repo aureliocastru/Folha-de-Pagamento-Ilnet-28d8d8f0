@@ -1060,17 +1060,21 @@ interface MeioDePagamento {
 }
 
 /**
- * O código de barras, a chave PIX da conta, ou a do cadastro do fornecedor —
- * nessa ordem, que é a ordem em que o IXC pagaria.
+ * O código de barras, a chave PIX da conta, ou a do cadastro do fornecedor.
+ * Quem decide é o tipo de pagamento do título (como em temCodigoDePagamento,
+ * na API): conta marcada como Pix copia a chave PIX, mesmo que o código de
+ * barras também esteja preenchido — o DAS, por exemplo, traz os dois.
  */
 async function lerMeioDePagamento(conta: ContaAberta): Promise<MeioDePagamento | null> {
   const bruto = (
     await api.get<{ campos: Record<string, unknown> }>(`/contas-abertas/${conta.idFnApagar}/bruto`)
   ).data;
   const texto = (v: unknown) => String(v ?? '').trim();
+  const ehPix = /pix/i.test(texto(bruto.campos.tipo_pagamento));
   const codigo = texto(bruto.campos.codigo_barras).replace(/\D/g, '');
-  if (codigo.length >= 44) return { texto: codigo, nome: 'Boleto copiado' };
   const chave = texto(bruto.campos.chave_pix);
+  if (ehPix && chave) return { texto: chave, nome: 'PIX copiado' };
+  if (codigo.length >= 44) return { texto: codigo, nome: 'Boleto copiado' };
   if (chave) {
     return { texto: chave, nome: 'PIX copiado' };
   }
