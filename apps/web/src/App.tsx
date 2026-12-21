@@ -72,6 +72,7 @@ const ContasPagarCategorias = telaSobDemanda(() => import('./pages/contas-pagar/
 const ContasPagarDashboard = telaSobDemanda(() => import('./pages/contas-pagar/Dashboard').then((m) => m.Dashboard));
 const FechamentoCaixa = telaSobDemanda(() => import('./pages/contas-pagar/FechamentoCaixa').then((m) => m.FechamentoCaixa));
 const Transferencias = telaSobDemanda(() => import('./pages/contas-pagar/Transferencias').then((m) => m.Transferencias));
+const GerarBoleto = telaSobDemanda(() => import('./pages/contas-pagar/GerarBoleto').then((m) => m.GerarBoleto));
 const HistoricoDePagamentos = telaSobDemanda(() => import('./pages/contas-pagar/HistoricoDePagamentos').then((m) => m.HistoricoDePagamentos));
 const Controle = telaSobDemanda(() => import('./pages/contas-pagar/Controle').then((m) => m.Controle));
 const CartoesCredito = telaSobDemanda(() => import('./pages/contas-pagar/CartoesCredito').then((m) => m.CartoesCredito));
@@ -211,7 +212,7 @@ const TELAS_DO_MODULO: Record<string, Array<{ preCarregar: () => void }>> = {
   'contas-pagar': [
     ContasPagarInicio, HistoricoDePagamentos, Controle, ContasPagarDashboard, Avulsos,
     Recorrentes, ContasContrato, CartoesCredito, Veiculos, ContasPagarCategorias,
-    FechamentoCaixa, MinhaConta,
+    FechamentoCaixa, MinhaConta, GerarBoleto,
     // A folha e a contabilidade, que moram aqui dentro.
     Funcionarios, FuncionarioDetalhe, Diaristas, Vales, Ferias, Folha, HistoricoDaFolha,
     Impostos, Configuracoes,
@@ -365,6 +366,8 @@ export default function App() {
             contas sem haver nota nenhuma para conferir depois. O servidor é
             quem recusa de verdade — aqui a rota só some do menu. */}
         <Route path="transferencias" element={<Transferencias />} />
+        {/* Boleto avulso em Receitas Diversas no IXC, e a baixa dele. */}
+        <Route path="gerar-boleto" element={<GerarBoleto />} />
 
         {/* A folha de pagamento: foi módulo próprio até 23/10/2026. O acesso
             continua o dela — ver `Secao`, em `lib/modulos.ts`. */}

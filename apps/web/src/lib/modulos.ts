@@ -218,6 +218,14 @@ const contasPagar: Modulo = {
       icone: IconeTransferencia,
       somenteAdmin: true,
     },
+    // Boleto avulso no cliente Receitas Diversas do IXC (carteira 12), e o
+    // "Receber" dele ali mesmo. Só ADMIN: escreve no financeiro real.
+    {
+      to: 'gerar-boleto',
+      label: 'Gerar Boleto',
+      icone: IconeRecibo,
+      somenteAdmin: true,
+    },
     // Quem deve a quem está logado, e quanto — o empréstimo feito a alguém.
     // Lembrete de cada login: não soma em lugar nenhum nem vai ao IXC.
     { to: 'controle', label: 'Controle', icone: IconeChecklist },

@@ -17,6 +17,7 @@ import { IndicacoesModule } from './indicacoes/indicacoes.module';
 import { ContasAbertasModule } from './contas-abertas/contas-abertas.module';
 import { CaixaModule } from './caixa/caixa.module';
 import { TransferenciasModule } from './transferencias/transferencias.module';
+import { BoletosModule } from './boletos/boletos.module';
 import { AuthModule } from './auth/auth.module';
 import { UsuariosModule } from './usuarios/usuarios.module';
 import { AgendaModule } from './agenda/agenda.module';
@@ -64,6 +65,7 @@ import { HealthController } from './health/health.controller';
     ContasAbertasModule,
     CaixaModule,
     TransferenciasModule,
+    BoletosModule,
     RhModule,
     AprModule,
     CotacoesModule,
