@@ -113,6 +113,9 @@ export function buildBoletoAvulsoPayload(
     // "Regime contábil (Previsão)": os títulos que a tela cria aqui estão em S.
     previsao: 'S',
     tipo_cobranca: 'I',
+    // Obrigatório no IXC ("Preencha Tipo de recebimento"). Os títulos da
+    // carteira 12 (modopay PIX) estão todos como Pix.
+    tipo_recebimento: 'Pix',
     nparcela: '1',
   };
 }

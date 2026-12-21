@@ -11,6 +11,7 @@ import { useLocation } from 'react-router-dom';
 import { api, getToken } from '../lib/api';
 import { useAuth } from '../lib/auth';
 import type { Agenda } from '../lib/types';
+import { Calculadora } from './Calculadora';
 import { IconeBloco } from './icones';
 import { imagemDaColagem, LeitorDeTexto } from './LeitorDeTexto';
 
@@ -69,7 +70,7 @@ function NoCanto() {
    * As duas folhas do bloco: as notas, e o leitor que tira o texto de um
    * print. O leitor mora aqui para estar no mesmo canto, em todas as telas.
    */
-  const [aba, setAba] = useState<'notas' | 'ler'>('notas');
+  const [aba, setAba] = useState<'notas' | 'ler' | 'conta'>('notas');
   /** O print colado no campo de notas: a aba de ler abre com ele. */
   const [imagemColada, setImagemColada] = useState<File | null>(null);
   const esquecerImagem = useCallback(() => setImagemColada(null), []);
@@ -347,7 +348,7 @@ function NoCanto() {
           */}
           <div
             role="dialog"
-            aria-label={aba === 'ler' ? 'Ler texto' : 'Bloco de notas'}
+            aria-label={aba === 'ler' ? 'Ler texto' : aba === 'conta' ? 'Calculadora' : 'Bloco de notas'}
             className="surgir fixed right-2 top-2 z-40 flex h-[min(30rem,calc(100vh-1rem))] w-[min(23rem,calc(100vw-1rem))] flex-col overflow-hidden rounded-2xl border-2 border-amber-400 bg-white shadow-2xl"
           >
             <div className="flex items-center justify-between gap-3 bg-amber-400 py-1.5 pl-4 pr-1.5">
@@ -356,6 +357,7 @@ function NoCanto() {
                   [
                     ['notas', 'Bloco de notas'],
                     ['ler', 'Ler texto'],
+                    ['conta', 'Calculadora'],
                   ] as const
                 ).map(([qual, nome]) => (
                   <button
@@ -413,7 +415,9 @@ function NoCanto() {
               A tecla que se perde nesse instante é o preço de não perder o
               recado da semana passada. Ver o `carregou`.
             */}
-            {aba === 'ler' ? (
+            {aba === 'conta' ? (
+              <Calculadora />
+            ) : aba === 'ler' ? (
               <LeitorDeTexto
                 imagemInicial={imagemColada}
                 aoUsarImagem={esquecerImagem}
