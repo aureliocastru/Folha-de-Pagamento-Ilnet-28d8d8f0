@@ -84,7 +84,7 @@ export class CriarVeiculoDto {
   consumoIdeal?: number;
 
   /** Quem anda com ele e o abastece: funcionários, e logins de quem não é funcionário. */
-  @IsOptional() @Transform(listaDeIds) @IsArray() @IsUUID(undefined, { each: true })
+  @IsOptional() @Transform(listaDeIds) @IsArray() @IsUUID('loose', { each: true })
   responsaveisIds?: string[];
 }
 
@@ -133,7 +133,7 @@ export class AtualizarVeiculoDto {
    * A lista inteira de quem é responsável: quem não vier nela sai. Lista vazia
    * deixa o veículo sem ninguém; ausente não mexe.
    */
-  @IsOptional() @Transform(listaDeIds) @IsArray() @IsUUID(undefined, { each: true })
+  @IsOptional() @Transform(listaDeIds) @IsArray() @IsUUID('loose', { each: true })
   responsaveisIds?: string[];
 }
 
@@ -145,7 +145,7 @@ export class VeiculosDoCpfDto {
 /** O portal pede a foto de um abastecimento — a que este CPF anexou. */
 export class FotoDoAbastecimentoDoCpfDto {
   @IsString() @MaxLength(20) cpf!: string;
-  @IsUUID() id!: string;
+  @IsUUID('loose') id!: string;
 }
 
 /**
@@ -160,7 +160,7 @@ export class LancarAbastecimentoDto {
   @IsString() @MaxLength(20) cpf!: string;
 
   /** O que foi abastecido. Na saída do galão, falta quando vai para `outroDestino`. */
-  @IsOptional() @IsUUID() veiculoId?: string;
+  @IsOptional() @IsUUID('loose') veiculoId?: string;
 
   /** Na saída do galão, o destino que não é da frota: "roçadeira", "sítio". */
   @IsOptional() @Transform(semVazio) @IsString() @MaxLength(80) outroDestino?: string;
@@ -187,7 +187,7 @@ export class LancarAbastecimentoDto {
   litros?: number;
 
   /** Preenchido, estes litros saem deste galão — e não do posto. */
-  @IsOptional() @IsUUID() galaoId?: string;
+  @IsOptional() @IsUUID('loose') galaoId?: string;
 
   /** A foto da nota, em data URL. O teto de tamanho de verdade é o do service. */
   @IsOptional() @IsString() @MaxLength(5_000_000) foto?: string;
@@ -196,7 +196,7 @@ export class LancarAbastecimentoDto {
 /** O mesmo lançamento, pela tela do colaborador: quem é a pessoa vem do login. */
 export class LancarMeuAbastecimentoDto {
   /** O que foi abastecido. Na saída do galão, falta quando vai para `outroDestino`. */
-  @IsOptional() @IsUUID() veiculoId?: string;
+  @IsOptional() @IsUUID('loose') veiculoId?: string;
 
   /** Na saída do galão, o destino que não é da frota: "roçadeira", "sítio". */
   @IsOptional() @Transform(semVazio) @IsString() @MaxLength(80) outroDestino?: string;
@@ -223,7 +223,7 @@ export class LancarMeuAbastecimentoDto {
   litros?: number;
 
   /** Preenchido, estes litros saem deste galão — e não do posto. */
-  @IsOptional() @IsUUID() galaoId?: string;
+  @IsOptional() @IsUUID('loose') galaoId?: string;
 
   @IsOptional() @IsString() @MaxLength(5_000_000) foto?: string;
 }
@@ -253,7 +253,7 @@ export class LancarAbastecimentoNoSistemaDto {
   litros?: number;
 
   /** Preenchido, estes litros saem deste galão — e não do posto. */
-  @IsOptional() @IsUUID() galaoId?: string;
+  @IsOptional() @IsUUID('loose') galaoId?: string;
 
   @IsString() @MaxLength(5_000_000) foto!: string;
 

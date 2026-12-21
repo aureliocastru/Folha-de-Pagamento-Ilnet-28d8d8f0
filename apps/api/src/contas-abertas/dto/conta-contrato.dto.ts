@@ -67,7 +67,7 @@ export class CriarContaContratoDto {
 
   @IsOptional() @IsString() @MaxLength(40) tipoPagamentoIxc?: string;
 
-  @IsOptional() @IsUUID() categoriaId?: string | null;
+  @IsOptional() @IsUUID('loose') categoriaId?: string | null;
 
   @IsOptional() @IsString() @MaxLength(500) observacao?: string;
 }
@@ -114,7 +114,7 @@ export class AtualizarContaContratoDto {
 
   @IsOptional() @IsString() @MaxLength(40) tipoPagamentoIxc?: string;
 
-  @IsOptional() @IsUUID() categoriaId?: string | null;
+  @IsOptional() @IsUUID('loose') categoriaId?: string | null;
 
   @IsOptional() @IsString() @MaxLength(500) observacao?: string;
 
@@ -199,7 +199,7 @@ export class ImportarContasContratoDto {
 
   @IsOptional() @IsString() @MaxLength(40) tipoPagamentoIxc?: string;
 
-  @IsOptional() @IsUUID() categoriaId?: string | null;
+  @IsOptional() @IsUUID('loose') categoriaId?: string | null;
 
   @IsArray()
   @ArrayMinSize(1)
@@ -211,7 +211,7 @@ export class ImportarContasContratoDto {
 
 /** Uma fatura que chegou: de que endereço é, e quanto veio nela. */
 export class LancamentoDeContratoDto {
-  @IsUUID() id!: string;
+  @IsUUID('loose') id!: string;
 
   @Transform(({ value }) => (value === '' || value == null ? undefined : Number(value)))
   @IsNumber()

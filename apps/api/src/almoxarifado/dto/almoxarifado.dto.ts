@@ -81,7 +81,7 @@ export class AtualizarFerramentaDto {
  * entregar ao terceirizado que não está em cadastro nenhum.
  */
 export class EmprestarDto {
-  @IsOptional() @IsUUID() funcionarioId?: string;
+  @IsOptional() @IsUUID('loose') funcionarioId?: string;
 
   @IsOptional() @Transform(texto) @IsString() @MaxLength(120)
   quem?: string;
@@ -381,7 +381,7 @@ export class NotaDeCompraDto {
   parcelas?: ParcelaDaNotaDto[];
 
   /** O rascunho de onde a nota saiu: some quando ela é lançada. */
-  @IsOptional() @IsUUID() rascunhoId?: string;
+  @IsOptional() @IsUUID('loose') rascunhoId?: string;
 }
 
 /** As parcelas acertadas de uma nota que ainda aguarda o Contas a Pagar. */
@@ -404,7 +404,7 @@ export class RascunhoDeNotaDto {
 
 /** A confirmação, no Contas a Pagar, de que as parcelas da nota viram contas. */
 export class ConfirmarNotaDto {
-  @IsOptional() @IsUUID() categoriaId?: string;
+  @IsOptional() @IsUUID('loose') categoriaId?: string;
 
   /** O `editadaEm` da nota que estava na tela de quem confirmou. */
   @IsOptional() @IsString() editadaEm?: string | null;

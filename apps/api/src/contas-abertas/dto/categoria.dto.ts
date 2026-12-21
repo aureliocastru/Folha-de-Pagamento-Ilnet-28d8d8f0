@@ -16,7 +16,7 @@ import {
 export class CriarCategoriaDto {
   @IsString() @MinLength(2) @MaxLength(60) nome!: string;
   /** Dentro de que categoria ela nasce. Vazio = categoria de primeiro nível. */
-  @IsOptional() @IsUUID() paiId?: string | null;
+  @IsOptional() @IsUUID('loose') paiId?: string | null;
 }
 
 /**
@@ -28,12 +28,12 @@ export class CriarCategoriaDto {
 export class AtualizarCategoriaDto {
   @IsOptional() @IsString() @MinLength(2) @MaxLength(60) nome?: string;
   @IsOptional() @IsBoolean() ativa?: boolean;
-  @IsOptional() @IsUUID() paiId?: string | null;
+  @IsOptional() @IsUUID('loose') paiId?: string | null;
 }
 
 /** A que categoria um débito se refere. Vazio tira a etiqueta. */
 export class ClassificarContaDto {
-  @IsOptional() @IsUUID() categoriaId?: string | null;
+  @IsOptional() @IsUUID('loose') categoriaId?: string | null;
 }
 
 /**
@@ -54,5 +54,5 @@ export class ClassificarLoteDto {
   @Type(() => Number)
   idsFnApagar!: number[];
 
-  @IsOptional() @IsUUID() categoriaId?: string | null;
+  @IsOptional() @IsUUID('loose') categoriaId?: string | null;
 }

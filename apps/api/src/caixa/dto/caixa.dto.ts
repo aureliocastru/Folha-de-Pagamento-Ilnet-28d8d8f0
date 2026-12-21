@@ -174,7 +174,7 @@ export class DespesaDaPrestacaoDto {
 
   /** A etiqueta desta casa, para a despesa entrar classificada. */
   @IsOptional()
-  @IsUUID()
+  @IsUUID('loose')
   categoriaId?: string | null;
 
   /** O número da nota fiscal: a Contabilidade o põe ao lado do pagamento. */
@@ -185,7 +185,7 @@ export class DespesaDaPrestacaoDto {
 
   /** O veículo (ou implemento) da frota em que o dinheiro foi gasto. */
   @IsOptional()
-  @IsUUID()
+  @IsUUID('loose')
   veiculoId?: string;
 
   /** Dinheiro, Pix… Vazio = o padrão das Configurações. */

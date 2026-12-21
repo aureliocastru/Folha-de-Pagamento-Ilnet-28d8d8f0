@@ -255,10 +255,10 @@ export class ParcelaDaDespesaDto {
  * escritório —, e os dois podem ficar vazios.
  */
 export class NotaDaContaDto {
-  @IsOptional() @IsUUID() veiculoId?: string;
+  @IsOptional() @IsUUID('loose') veiculoId?: string;
 
   /** Com o que se gastou nesta nota. Vazia, vale a categoria da conta. */
-  @IsOptional() @IsUUID() categoriaId?: string;
+  @IsOptional() @IsUUID('loose') categoriaId?: string;
 
   @Transform(({ value }) => (value === '' || value == null ? undefined : Number(value)))
   @IsNumber()
@@ -303,13 +303,13 @@ export class CriarDespesaDto {
    * A etiqueta desta casa. Só pode ser gravada depois que o IXC devolve o
    * número do título, então ela é aplicada no fim, com a conta já criada.
    */
-  @IsOptional() @IsUUID() categoriaId?: string | null;
+  @IsOptional() @IsUUID('loose') categoriaId?: string | null;
 
   /**
    * O veículo da frota em que o dinheiro foi gasto. Não depende da categoria:
    * ela diz com o que (peça, mão de obra), o veículo diz em qual.
    */
-  @IsOptional() @IsUUID() veiculoId?: string | null;
+  @IsOptional() @IsUUID('loose') veiculoId?: string | null;
 
   /**
    * A conta paga de uma vez com várias notas dentro, cada uma com a sua

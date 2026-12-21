@@ -46,7 +46,7 @@ export class CriarUsuarioDto {
 
   /** Um perfil criado. Com ele, o perfil manda nos módulos. */
   @IsOptional()
-  @IsUUID()
+  @IsUUID('loose')
   perfilId?: string;
 
   /** Pode pagar contas (o administrador sempre pode). */
@@ -56,7 +56,7 @@ export class CriarUsuarioDto {
 
   /** O colaborador que este login é. Ausente = achar pelo nome. */
   @IsOptional()
-  @IsUUID()
+  @IsUUID('loose')
   funcionarioId?: string;
 
   /** O que da Minha área este login abre. Vazio = nada. */
@@ -102,7 +102,7 @@ export class AtualizarUsuarioDto {
 
   /** Um perfil criado; `null` volta para o perfil fixo. */
   @IsOptional()
-  @IsUUID()
+  @IsUUID('loose')
   perfilId?: string | null;
 
   /** Pode pagar contas (o administrador sempre pode). */
@@ -112,7 +112,7 @@ export class AtualizarUsuarioDto {
 
   /** O colaborador que este login é; `null` volta a achar pelo nome. */
   @IsOptional()
-  @IsUUID()
+  @IsUUID('loose')
   funcionarioId?: string | null;
 
   /** O que da Minha área este login abre. Vazio = nada. */

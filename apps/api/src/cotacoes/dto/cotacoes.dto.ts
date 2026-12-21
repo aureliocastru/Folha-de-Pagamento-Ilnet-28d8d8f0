@@ -164,8 +164,8 @@ const numero = ({ value }: { value: unknown }) => {
 };
 
 export class CriarPrecoDto {
-  @IsUUID() produtoId!: string;
-  @IsUUID() fornecedorId!: string;
+  @IsUUID('loose') produtoId!: string;
+  @IsUUID('loose') fornecedorId!: string;
 
   /**
    * O preço de uma unidade. Quatro casas, porque drop sai a R$ 0,4750 o metro.

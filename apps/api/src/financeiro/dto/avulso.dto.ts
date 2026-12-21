@@ -48,7 +48,7 @@ export class CriarBeneficiarioDto {
    */
   @IsOptional()
   @Transform(({ value }) => (value === '' || value == null ? null : value))
-  @IsUUID()
+  @IsUUID('loose')
   categoriaId?: string | null;
 
   @IsOptional() @IsString() observacoes?: string;
@@ -182,7 +182,7 @@ export class PagarAvulsoDto {
    */
   @IsOptional()
   @Transform(({ value }) => (value === '' || value == null ? undefined : value))
-  @IsUUID()
+  @IsUUID('loose')
   categoriaId?: string;
 }
 
@@ -219,7 +219,7 @@ export class CategoriaPadraoDoFornecedorDto {
   /** Vazio limpa o padrão. */
   @IsOptional()
   @Transform(({ value }) => (value === '' || value == null ? null : value))
-  @IsUUID()
+  @IsUUID('loose')
   categoriaId?: string | null;
 
   /** De qual tela veio — decide a lista do cadastro, se ele nascer agora. */

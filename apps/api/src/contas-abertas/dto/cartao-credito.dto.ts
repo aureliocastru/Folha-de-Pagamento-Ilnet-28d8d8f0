@@ -43,7 +43,7 @@ export class CriarCartaoDto {
 
   @IsOptional() @IsString() @MaxLength(40) tipoPagamentoIxc?: string;
 
-  @IsOptional() @IsUUID() categoriaId?: string | null;
+  @IsOptional() @IsUUID('loose') categoriaId?: string | null;
 }
 
 export class AtualizarCartaoDto {
@@ -66,7 +66,7 @@ export class AtualizarCartaoDto {
 
   @IsOptional() @IsString() @MaxLength(40) tipoPagamentoIxc?: string;
 
-  @IsOptional() @IsUUID() categoriaId?: string | null;
+  @IsOptional() @IsUUID('loose') categoriaId?: string | null;
 
   /** Desligado some da tela. O que ele já gerou continua no IXC. */
   @IsOptional() @IsBoolean() ativo?: boolean;
@@ -97,7 +97,7 @@ export class CriarCompraDto {
   @IsOptional() @IsBoolean() assinatura?: boolean;
 
   /** Com o que se gastou nesta compra. */
-  @IsOptional() @IsUUID() categoriaId?: string | null;
+  @IsOptional() @IsUUID('loose') categoriaId?: string | null;
 }
 
 export class AtualizarCompraDto {
@@ -136,7 +136,7 @@ export class AtualizarCompraDto {
   @IsOptional() @Transform(numero) @IsNumber() valorNoMes?: number;
 
   /** Trocar a categoria não mexe em valor: vale até em fatura já lançada. */
-  @IsOptional() @IsUUID() categoriaId?: string | null;
+  @IsOptional() @IsUUID('loose') categoriaId?: string | null;
 }
 
 /** Encerrar a assinatura: ela sai desta fatura e das seguintes. */

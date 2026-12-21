@@ -33,7 +33,7 @@ export class MinhaPontuacaoDto {
 }
 
 export class LancarPontosDto {
-  @IsUUID() funcionarioId!: string;
+  @IsUUID('loose') funcionarioId!: string;
 
   /** +1 ou −1. */
   @Transform(({ value }) => (value === '' || value == null ? undefined : Number(value)))
@@ -52,7 +52,7 @@ export class LancarPontosDto {
 /** A foto de um ponto, pedida da tela do funcionário. */
 export class FotoDaMinhaPontuacaoDto {
   @IsString() @MaxLength(20) cpf!: string;
-  @IsUUID() lancamentoId!: string;
+  @IsUUID('loose') lancamentoId!: string;
 }
 
 export class CriarMotivoDto {

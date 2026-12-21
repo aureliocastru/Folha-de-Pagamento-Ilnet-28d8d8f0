@@ -61,7 +61,7 @@ export class CriarRecorrenteDto {
 
   @IsOptional() @IsString() @MaxLength(40) tipoPagamentoIxc?: string;
 
-  @IsOptional() @IsUUID() categoriaId?: string | null;
+  @IsOptional() @IsUUID('loose') categoriaId?: string | null;
 
   /** Vencimento em sabado, domingo ou feriado anda para o proximo dia util. */
   @IsOptional() @IsBoolean() apenasDiasUteis?: boolean;
@@ -154,7 +154,7 @@ export class AtualizarRecorrenteDto {
 
   @IsOptional() @IsString() @MaxLength(40) tipoPagamentoIxc?: string;
 
-  @IsOptional() @IsUUID() categoriaId?: string | null;
+  @IsOptional() @IsUUID('loose') categoriaId?: string | null;
 
   /** Desligada, para de gerar. O que já gerou continua de pé. */
   @IsOptional() @IsBoolean() ativa?: boolean;
@@ -237,7 +237,7 @@ export class AnteciparParcelaDto {
   valorDeTabela?: number;
 
   /** A conta a pagar que nasceu disto, nesta base e no IXC. */
-  @IsOptional() @IsUUID() contaId?: string | null;
+  @IsOptional() @IsUUID('loose') contaId?: string | null;
 
   @IsOptional()
   @Transform(({ value }) => (value === '' || value == null ? undefined : Number(value)))

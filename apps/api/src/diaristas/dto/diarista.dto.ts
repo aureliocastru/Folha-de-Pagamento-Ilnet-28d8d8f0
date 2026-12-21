@@ -55,7 +55,7 @@ export class CriarDiaristaDto {
    */
   @IsOptional()
   @Transform(({ value }) => (value === '' || value == null ? null : value))
-  @IsUUID()
+  @IsUUID('loose')
   categoriaId?: string | null;
 
   @IsOptional() @IsString() observacoes?: string;

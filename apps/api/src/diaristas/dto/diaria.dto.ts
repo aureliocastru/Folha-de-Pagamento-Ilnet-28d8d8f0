@@ -88,7 +88,7 @@ export class PagarDiariaDto {
    */
   @IsOptional()
   @Transform(({ value }) => (value === '' || value == null ? undefined : value))
-  @IsUUID()
+  @IsUUID('loose')
   categoriaId?: string;
 }
 
