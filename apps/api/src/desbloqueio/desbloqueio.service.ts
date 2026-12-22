@@ -15,7 +15,9 @@ import {
   comoBuscar,
   dia,
   enderecoDoContrato,
+  lerPdf,
   lerPix,
+  lerResposta,
   motivoLimpo,
   situacaoDaInternet,
   ultimosPagamentos,
@@ -136,13 +138,48 @@ export class DesbloqueioService {
     };
   }
 
-  /** O copia e cola do boleto — só dos que a tela oferece para aquele cliente. */
-  async pix(clienteId: number, tituloId: number, quem: string) {
+  /** O boleto pedido, relido — só dos que a tela oferece para aquele cliente. */
+  private async boletoOferecido(clienteId: number, tituloId: number) {
     const titulos = await this.ler(() => this.doCliente('fn_areceber', clienteId));
     const boleto = boletosAPagar(titulos, hojeNaData()).find((b) => b.id === tituloId);
     if (!boleto) {
       throw new ConflictException('Este boleto já não está em aberto no IXC. Atualize a tela.');
     }
+    return boleto;
+  }
+
+  /**
+   * A segunda via do boleto, em PDF, como o IXC a imprime: sem recalcular juros
+   * nem mexer no vencimento (`atualiza_boleto` N).
+   */
+  async pdf(clienteId: number, tituloId: number): Promise<{ nome: string; conteudo: Buffer }> {
+    const boleto = await this.boletoOferecido(clienteId, tituloId);
+    const { conteudo } = await this.ler(() =>
+      this.ixc.baixar(
+        'get_boleto',
+        {
+          boletos: String(tituloId),
+          juro: 'N',
+          multa: 'N',
+          atualiza_boleto: 'N',
+          tipo_boleto: 'arquivo',
+          base64: 'S',
+          layout_impressao: '',
+        },
+        'get',
+      ),
+    );
+    const pdf = lerPdf(conteudo);
+    if (!pdf) {
+      const { texto } = lerResposta(conteudo.toString('latin1'));
+      throw new BadGatewayException(`O IXC não gerou o PDF deste boleto${texto ? `: ${texto}` : '.'}`);
+    }
+    return { nome: `boleto-${boleto.vencimento.split('-').reverse().join('-')}.pdf`, conteudo: pdf };
+  }
+
+  /** O copia e cola do boleto. */
+  async pix(clienteId: number, tituloId: number, quem: string) {
+    const boleto = await this.boletoOferecido(clienteId, tituloId);
     let resposta: unknown;
     try {
       resposta = await this.ixc.action(
@@ -210,7 +247,10 @@ export class DesbloqueioService {
     let doIxc = '';
     try {
       const r = await this.ixc.action(opcao.recurso, opcao.corpo(contratoId));
-      doIxc = motivoLimpo(r.message);
+      const lida = lerResposta(r);
+      doIxc = lida.texto;
+      this.logger.log(`${registro}: resposta do IXC: ${JSON.stringify(r).slice(0, 600)}`);
+      if (lida.erro) throw new Error(`IXC (/${opcao.recurso}): ${lida.texto || 'sem motivo'}`);
     } catch (e) {
       doIxc = motivoLimpo(mensagem(e));
       // Recusa do IXC: nada mudou, e o motivo é dele. A queda de conexão segue

@@ -10,7 +10,7 @@ import {
   Selo,
   Vazio,
 } from '../../components/ui';
-import { api, mensagemErro } from '../../lib/api';
+import { api, mensagemErro, mensagemErroDeArquivo } from '../../lib/api';
 import { formatBRL } from '../../lib/format';
 
 interface Achado {
@@ -436,7 +436,8 @@ function BoletoNaTela({
   mostraEndereco: boolean;
 }) {
   const [pix, setPix] = useState<{ codigo: string; valor: number } | null>(null);
-  const [buscando, setBuscando] = useState(false);
+  const [pdf, setPdf] = useState<File | null>(null);
+  const [buscando, setBuscando] = useState<'pix' | 'pdf' | null>(null);
   const [aviso, setAviso] = useState<{ erro: boolean; texto: string } | null>(null);
 
   async function copiarBarras() {
@@ -446,7 +447,7 @@ function BoletoNaTela({
   async function copiarPix() {
     let p = pix;
     if (!p) {
-      setBuscando(true);
+      setBuscando('pix');
       setAviso(null);
       try {
         p = (
@@ -459,7 +460,7 @@ function BoletoNaTela({
         setAviso({ erro: true, texto: mensagemErro(e) });
         return;
       } finally {
-        setBuscando(false);
+        setBuscando(null);
       }
     }
     // O iPhone só copia no próprio toque: o código fica na tela para o segundo.
@@ -470,6 +471,48 @@ function BoletoNaTela({
         ? `Código Pix copiado (${formatBRL(p.valor)}).`
         : 'O código Pix está aqui embaixo. Toque de novo em Copiar código Pix.',
     });
+  }
+
+  /** No celular, abre o Compartilhar (WhatsApp); no computador, baixa o arquivo. */
+  async function enviarPdf() {
+    let f = pdf;
+    if (!f) {
+      setBuscando('pdf');
+      setAviso(null);
+      try {
+        const res = await api.get<Blob>(`/desbloqueio/clientes/${clienteId}/boletos/${boleto.id}/pdf`, {
+          responseType: 'blob',
+        });
+        f = new File([res.data], `boleto-${diaBr(boleto.vencimento).replace(/\//g, '-')}.pdf`, {
+          type: 'application/pdf',
+        });
+        setPdf(f);
+      } catch (e) {
+        setAviso({ erro: true, texto: await mensagemErroDeArquivo(e) });
+        return;
+      } finally {
+        setBuscando(null);
+      }
+    }
+    if (typeof navigator.canShare === 'function' && navigator.canShare({ files: [f] })) {
+      try {
+        await navigator.share({ files: [f], title: f.name });
+        setAviso(null);
+      } catch (e) {
+        // Fechar sem escolher ninguém não é erro. O iPhone recusa o
+        // Compartilhar depois da espera: o segundo toque já tem o arquivo.
+        if (e instanceof DOMException && e.name === 'AbortError') return;
+        setAviso({ erro: false, texto: 'PDF pronto. Toque de novo em Enviar PDF do boleto.' });
+      }
+      return;
+    }
+    const url = URL.createObjectURL(f);
+    const link = document.createElement('a');
+    link.href = url;
+    link.download = f.name;
+    link.click();
+    setTimeout(() => URL.revokeObjectURL(url), 60_000);
+    setAviso({ erro: false, texto: 'PDF baixado neste aparelho.' });
   }
 
   return (
@@ -490,8 +533,11 @@ function BoletoNaTela({
         <button type="button" className="btn btn-neutro" disabled={!boleto.codigoDeBarras} onClick={() => void copiarBarras()}>
           Copiar código de barras
         </button>
-        <button type="button" className="btn btn-neutro" disabled={buscando} onClick={() => void copiarPix()}>
-          {buscando ? 'Buscando o Pix…' : 'Copiar código Pix'}
+        <button type="button" className="btn btn-neutro" disabled={buscando !== null} onClick={() => void copiarPix()}>
+          {buscando === 'pix' ? 'Buscando o Pix…' : 'Copiar código Pix'}
+        </button>
+        <button type="button" className="btn btn-neutro sm:col-span-2" disabled={buscando !== null} onClick={() => void enviarPdf()}>
+          {buscando === 'pdf' ? 'Gerando o PDF…' : 'Enviar PDF do boleto'}
         </button>
       </div>
       {!boleto.codigoDeBarras && (

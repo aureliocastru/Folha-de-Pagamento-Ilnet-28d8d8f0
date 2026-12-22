@@ -1,7 +1,7 @@
-import { Body, Controller, Get, HttpCode, Param, ParseIntPipe, Post, Query, Req } from '@nestjs/common';
+import { Body, Controller, Get, HttpCode, Param, ParseIntPipe, Post, Query, Req, Res, StreamableFile } from '@nestjs/common';
 import { Type } from 'class-transformer';
 import { IsBoolean, IsIn, IsInt, IsOptional, Min } from 'class-validator';
-import type { Request } from 'express';
+import type { Request, Response } from 'express';
 import type { Opcao } from './desbloqueio';
 import { DesbloqueioService } from './desbloqueio.service';
 
@@ -44,6 +44,22 @@ export class DesbloqueioController {
   @Get('clientes/:id')
   cliente(@Param('id', ParseIntPipe) id: number) {
     return this.service.cliente(id);
+  }
+
+  @Get('clientes/:id/boletos/:tituloId/pdf')
+  async pdf(
+    @Param('id', ParseIntPipe) id: number,
+    @Param('tituloId', ParseIntPipe) tituloId: number,
+    @Res({ passthrough: true }) res: Response,
+  ): Promise<StreamableFile> {
+    const { nome, conteudo } = await this.service.pdf(id, tituloId);
+    res.set({
+      'Content-Type': 'application/pdf',
+      'Content-Length': String(conteudo.length),
+      'Content-Disposition': `inline; filename="${nome}"`,
+      'Cache-Control': 'private, no-store',
+    });
+    return new StreamableFile(conteudo);
   }
 
   @Post('clientes/:id/pix')

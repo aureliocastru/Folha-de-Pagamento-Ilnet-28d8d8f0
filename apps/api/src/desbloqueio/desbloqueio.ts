@@ -4,8 +4,11 @@ export type Linha = Record<string, unknown>;
 export type Opcao = 'confianca' | 'temporaria';
 
 /**
- * Os dois botões do contrato no IXC. O campo que leva o id do contrato é
- * diferente em cada um — está assim na coleção oficial (docs/ixc).
+ * Os dois botões do contrato no IXC.
+ *
+ * O "liberar temporariamente" leva o id nos dois nomes que a documentação do
+ * IXC usa: a coleção Postman diz `get_id`, a página da wiki diz `id`. Só com
+ * `get_id` ele respondeu sem erro e não fez nada (contrato 16964, 22/12/2026).
  */
 export const OPCOES: Record<Opcao, { nome: string; recurso: string; corpo: (id: number) => Linha }> = {
   confianca: {
@@ -16,7 +19,7 @@ export const OPCOES: Record<Opcao, { nome: string; recurso: string; corpo: (id: 
   temporaria: {
     nome: 'Liberar temporariamente',
     recurso: 'cliente_contrato_btn_lib_temp_24722',
-    corpo: (id) => ({ get_id: String(id) }),
+    corpo: (id) => ({ id: String(id), get_id: String(id) }),
   },
 };
 
@@ -181,10 +184,40 @@ function procurar(v: unknown, fundo: number): string | null {
   return null;
 }
 
+/**
+ * O que o IXC respondeu a um botão. A recusa às vezes vem numa página HTML com
+ * o JSON no meio, e não como erro: lida só pelo `message`, ela sumia.
+ */
+export function lerResposta(v: unknown): { erro: boolean; texto: string } {
+  const cru = typeof v === 'string' ? v : JSON.stringify(v ?? '');
+  const json = /\{\s*\\?"type\\?"[\s\S]*\}/.exec(cru)?.[0];
+  let dados: { type?: unknown; message?: unknown; mensagem?: unknown } = {};
+  for (const tentativa of [json, json?.replace(/\\"/g, '"')]) {
+    try {
+      if (tentativa) dados = JSON.parse(tentativa) as typeof dados;
+    } catch {
+      // Segue com o texto da página.
+    }
+  }
+  return {
+    erro: String(dados.type ?? '').toLowerCase() === 'error',
+    texto: motivoLimpo(dados.message ?? dados.mensagem ?? (typeof v === 'string' ? v : '')),
+  };
+}
+
+/** O PDF do `get_boleto`: vem em base64, com ou sem aspas em volta. */
+export function lerPdf(conteudo: Buffer): Buffer | null {
+  if (conteudo.subarray(0, 5).toString('latin1') === '%PDF-') return conteudo;
+  const base64 = conteudo.toString('latin1').trim().replace(/^"|"$/g, '').replace(/\\\//g, '/');
+  const pdf = Buffer.from(base64, 'base64');
+  return pdf.subarray(0, 5).toString('latin1') === '%PDF-' ? pdf : null;
+}
+
 /** O texto do IXC sem HTML nem o prefixo que o `IxcClient` põe. */
 export function motivoLimpo(v: unknown): string {
   return String(v ?? '')
     .replace(/^IXC \([^)]*\):\s*/, '')
+    .replace(/<(script|style)[\s\S]*?<\/\1>/gi, ' ')
     .replace(/<[^>]+>/g, ' ')
     .replace(/\s+/g, ' ')
     .trim()

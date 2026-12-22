@@ -1,5 +1,5 @@
 import type { IxcClient } from '../ixc/ixc.client';
-import { boletosAPagar, comoBuscar, enderecoDoContrato, lerPix, ultimosPagamentos, type Linha } from './desbloqueio';
+import { boletosAPagar, comoBuscar, enderecoDoContrato, lerPdf, lerPix, lerResposta, ultimosPagamentos, type Linha } from './desbloqueio';
 import { DesbloqueioService } from './desbloqueio.service';
 
 const titulo = (id: number, venc: string, extra: Linha = {}): Linha => ({
@@ -56,6 +56,24 @@ describe('desbloqueio: o que se lê do IXC', () => {
   });
 });
 
+describe('desbloqueio: as respostas do IXC', () => {
+  const pagina = '<!DOCTYPE html><html><style>a{b:c}</style><body>Falhou {"type":"error","message":"Sem <b>permissão</b>"}</body></html>';
+
+  it('a recusa numa página HTML é recusa, com o motivo', () => {
+    expect(lerResposta(pagina)).toEqual({ erro: true, texto: 'Sem permissão' });
+    expect(lerResposta(JSON.stringify(pagina))).toEqual({ erro: true, texto: 'Sem permissão' });
+    expect(lerResposta({ type: 'success', message: 'ok' })).toEqual({ erro: false, texto: 'ok' });
+    expect(lerResposta('<p>Página sem permissão</p>')).toEqual({ erro: false, texto: 'Página sem permissão' });
+  });
+
+  it('PDF: em base64, com ou sem aspas; a página de erro não é PDF', () => {
+    const pdf = Buffer.from('%PDF-1.7 teste');
+    expect(lerPdf(Buffer.from(`"${pdf.toString('base64')}"`))).toEqual(pdf);
+    expect(lerPdf(pdf)).toEqual(pdf);
+    expect(lerPdf(Buffer.from(pagina))).toBeNull();
+  });
+});
+
 describe('desbloqueio: o pedido ao IXC', () => {
   let contrato: Linha;
   let titulos: Linha[];
@@ -85,7 +103,7 @@ describe('desbloqueio: o pedido ao IXC', () => {
     expect(action).toHaveBeenLastCalledWith('desbloqueio_confianca', { id: '50' });
     contrato.status_internet = 'CA';
     await pedir({ opcao: 'temporaria' });
-    expect(action).toHaveBeenLastCalledWith('cliente_contrato_btn_lib_temp_24722', { get_id: '50' });
+    expect(action).toHaveBeenLastCalledWith('cliente_contrato_btn_lib_temp_24722', { id: '50', get_id: '50' });
     expect(action).toHaveBeenCalledTimes(2);
   });
 
@@ -104,6 +122,12 @@ describe('desbloqueio: o pedido ao IXC', () => {
   it('a recusa aparece com o motivo do IXC, e não se repete', async () => {
     action.mockRejectedValue(new Error('IXC (/desbloqueio_confianca): Recurso <b>já utilizado</b>'));
     await expect(pedir()).rejects.toThrow('O IXC recusou: Recurso já utilizado');
+    expect(action).toHaveBeenCalledTimes(1);
+  });
+
+  it('a recusa que vem numa página HTML também aparece', async () => {
+    action.mockResolvedValue('<html>{"type":"error","message":"Sem permissão"}</html>');
+    await expect(pedir()).rejects.toThrow('O IXC recusou: Sem permissão');
     expect(action).toHaveBeenCalledTimes(1);
   });
 
