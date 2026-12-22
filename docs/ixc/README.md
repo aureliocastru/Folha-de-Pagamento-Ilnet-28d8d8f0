@@ -26,6 +26,9 @@ Troque `BUSCA` pelo que procura (`baixa`, `fornecedor`, `auditoria`…).
 | **Quitar uma conta a pagar** | `botao_pagar_26409` | documentado — "Baixa manual (Pagar)"; confirmado quitando um título real |
 | Estornar uma baixa | `fn_apagar_baixas/{id}` (DELETE) | documentado, ainda não usado aqui |
 | Ler as baixas (o dia em que o dinheiro saiu) | `fn_apagar_baixas` (GET) | **não documentado**; sondado em tempo de execução (ver abaixo) |
+| Desbloqueio de confiança do contrato | `desbloqueio_confianca` (POST `{ id }`) | documentado; pelos logs do contrato, põe `status_internet` A, `desbloqueio_confianca_ativo` S e `nao_bloquear_ate` em 2 dias (lido em 22/12/2026) |
+| Liberar temporariamente o contrato | `cliente_contrato_btn_lib_temp_24722` (POST `{ get_id }`) | documentado — **ainda não chamado pela API nesta base**; pela tela do IXC, põe `status_internet` A e `nao_bloquear_ate` em 3 dias |
+| Copia e cola do Pix de um título | `get_pix` (POST `{ id_areceber, retornar_qrcode: "S" }`, com `ixcsoft: listar`) | documentado; é o formato que o sistema de Cobranças já usa em produção |
 | Fornecedores | `fornecedor` | documentado |
 | Funcionários | `funcionarios` | documentado |
 | Adiantamento de salário | `fl_adto_salario` | documentado |

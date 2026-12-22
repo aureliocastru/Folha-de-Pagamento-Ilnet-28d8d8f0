@@ -18,6 +18,7 @@ export const MODULOS = [
   'patrocinio',
   'mapa',
   'atendimentos',
+  'desbloqueio',
 ] as const;
 export type ModuloId = (typeof MODULOS)[number];
 
@@ -82,6 +83,9 @@ const MODULO_DA_ROTA: Array<[string, ModuloId[]]> = [
 
   // Os atendimentos do IXC (su_ticket): os abertos e o solucionar em massa.
   ['atendimentos', ['atendimentos']],
+
+  // Liberar a internet do cliente no IXC, e o código do boleto dele.
+  ['desbloqueio', ['desbloqueio']],
 
   ['contas-abertas', ['contas-pagar']],
   ['pagamentos-feitos', ['contas-pagar']],

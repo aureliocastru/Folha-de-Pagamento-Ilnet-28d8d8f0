@@ -9,6 +9,7 @@ organizado em módulos. Depois do login você escolhe em qual trabalhar:
 | Contas a Pagar        | `/contas-pagar` | Todas as saídas da empresa                                  |
 | Almoxarifado          | `/almoxarifado` | Estoque (lido do IXC), ferramentas e cotações de preços     |
 | Ordens de Serviço     | `/os`           | O que o técnico instala, retira e gasta em cada OS do IXC   |
+| Desbloqueio           | `/desbloqueio`  | Libera a internet do cliente no IXC pelo endereço, com os últimos pagamentos e o código do boleto ou do Pix |
 | RH                    | `/rh`           | A estante de documentos: a pasta de cada funcionário        |
 | Segurança do Trabalho | `/seguranca`    | As análises de risco (APR) dos serviços e o formulário      |
 | Patrocinadores        | `/patrocinio`   | Quem a ILNET patrocina (fixo, desconto ou avulso): contato, pagamentos, contrato, notas de recebimento e arquivos |

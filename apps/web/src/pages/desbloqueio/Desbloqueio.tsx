@@ -1,0 +1,510 @@
+import { useQuery, useQueryClient } from '@tanstack/react-query';
+import { useEffect, useRef, useState } from 'react';
+import {
+  Aviso,
+  Bloco,
+  CabecalhoPagina,
+  Carregando,
+  Janela,
+  Pagina,
+  Selo,
+  Vazio,
+} from '../../components/ui';
+import { api, mensagemErro } from '../../lib/api';
+import { formatBRL } from '../../lib/format';
+
+interface Achado {
+  id: number;
+  nome: string;
+  documento: string;
+  bairro: string;
+  cidade: string;
+  ativo: boolean;
+}
+
+interface Contrato {
+  /** Só para a ação: na tela o contrato é o endereço. */
+  id: number;
+  endereco: string;
+  plano: string | null;
+  situacao: string;
+  situacaoNome: string;
+  pode: boolean;
+  bloqueioManual: boolean;
+  confiancaRestrita: boolean;
+  confiancaAtiva: boolean;
+  ultimaConfianca: string | null;
+  liberadoAte: string | null;
+}
+
+interface Boleto {
+  id: number;
+  vencimento: string;
+  vencido: boolean;
+  diasDeAtraso: number;
+  valor: number;
+  codigoDeBarras: string | null;
+  endereco: string | null;
+}
+
+interface Ficha {
+  cliente: { id: number; nome: string; documento: string; alerta: string };
+  contratos: Contrato[];
+  atendimento: { data: string | null; texto: string | null } | null;
+  pagamentos: Array<{
+    id: number;
+    vencimento: string | null;
+    pagoEm: string;
+    valor: number;
+    diasDeAtraso: number;
+  }>;
+  boletos: Boleto[];
+}
+
+type Opcao = 'confianca' | 'temporaria';
+const OPCOES: Record<Opcao, { nome: string; botao: string }> = {
+  confianca: { nome: 'Desbloqueio de confiança', botao: 'Desbloquear' },
+  temporaria: { nome: 'Liberar temporariamente', botao: 'Liberar' },
+};
+
+/** Dia puro do IXC ("AAAA-MM-DD"), sem passar por fuso. */
+const diaBr = (iso: string | null) => (iso ? iso.split('-').reverse().join('/') : '—');
+const atraso = (n: number) => `${n} ${n === 1 ? 'dia' : 'dias'} de atraso`;
+
+async function copiar(texto: string): Promise<boolean> {
+  try {
+    await navigator.clipboard.writeText(texto);
+    return true;
+  } catch {
+    return false;
+  }
+}
+
+/**
+ * Desbloquear a internet de um cliente: achar por nome, CPF ou CNPJ, escolher
+ * o endereço e liberar no IXC. Ao lado, os últimos pagamentos, para decidir, e
+ * o código do boleto, para mandar.
+ */
+export function Desbloqueio() {
+  const [digitado, setDigitado] = useState('');
+  const [termo, setTermo] = useState('');
+  const [clienteId, setClienteId] = useState<number | null>(null);
+
+  useEffect(() => {
+    const t = setTimeout(() => setTermo(digitado.trim()), 400);
+    return () => clearTimeout(t);
+  }, [digitado]);
+
+  const busca = useQuery({
+    queryKey: ['desbloqueio', 'busca', termo],
+    queryFn: async () =>
+      (await api.get<{ total: number; lista: Achado[] }>('/desbloqueio/clientes', { params: { q: termo } }))
+        .data,
+    enabled: clienteId === null && termo.length >= 3,
+    retry: false,
+  });
+
+  return (
+    <Pagina>
+      <CabecalhoPagina secao="Desbloqueio" titulo="Desbloquear cliente" />
+      <div className="mx-auto max-w-3xl">
+        <form
+          role="search"
+          className="mb-4"
+          onSubmit={(e) => {
+            e.preventDefault();
+            setTermo(digitado.trim());
+          }}
+        >
+          <label className="rotulo" htmlFor="db-busca">
+            Cliente
+          </label>
+          <input
+            id="db-busca"
+            type="search"
+            autoFocus
+            autoComplete="off"
+            value={digitado}
+            onChange={(e) => {
+              setDigitado(e.target.value);
+              setClienteId(null);
+            }}
+            placeholder="Nome, CPF ou CNPJ"
+            className="campo"
+          />
+        </form>
+
+        {clienteId !== null ? (
+          <FichaDoCliente key={clienteId} id={clienteId} />
+        ) : (
+          <>
+            {busca.isError && <Aviso tom="erro">{mensagemErro(busca.error)}</Aviso>}
+            {busca.isFetching && <Carregando texto="Procurando no IXC…" />}
+            {busca.data && !busca.isFetching && termo.length >= 3 && (
+              <Bloco semPadding>
+                {busca.data.lista.length === 0 ? (
+                  <Vazio titulo="Nenhum cliente encontrado">Confira o nome, o CPF ou o CNPJ.</Vazio>
+                ) : (
+                  <ul className="lista-dividida">
+                    {busca.data.lista.map((c) => (
+                      <li key={c.id} className="linha">
+                        <button
+                          type="button"
+                          onClick={() => setClienteId(c.id)}
+                          className="block w-full px-4 py-3 text-left md:px-5"
+                        >
+                          <span className="block text-sm font-medium text-tinta-900">{c.nome}</span>
+                          <span className="block text-[12px] text-tinta-500">
+                            {[c.documento, c.bairro, c.cidade, c.ativo ? '' : 'cadastro inativo']
+                              .filter(Boolean)
+                              .join(' · ')}
+                          </span>
+                        </button>
+                      </li>
+                    ))}
+                  </ul>
+                )}
+                {busca.data.total > busca.data.lista.length && (
+                  <p className="px-4 py-3 text-[12px] text-tinta-500 md:px-5">
+                    Mostrando {busca.data.lista.length} de {busca.data.total}. Digite mais do nome.
+                  </p>
+                )}
+              </Bloco>
+            )}
+          </>
+        )}
+      </div>
+    </Pagina>
+  );
+}
+
+function FichaDoCliente({ id }: { id: number }) {
+  const qc = useQueryClient();
+  const chave = ['desbloqueio', 'cliente', id];
+  const ficha = useQuery({
+    queryKey: chave,
+    queryFn: async () => (await api.get<Ficha>(`/desbloqueio/clientes/${id}`)).data,
+    // A situação do contrato muda a toda hora no IXC: nunca a de antes.
+    staleTime: 0,
+    gcTime: 0,
+  });
+  const [pedido, setPedido] = useState<{ contrato: Contrato; opcao: Opcao } | null>(null);
+  const [enviando, setEnviando] = useState<number | null>(null);
+  const [resultados, setResultados] = useState<Record<number, { ok: boolean; texto: string }>>({});
+  // O clique duplo chega antes de o React redesenhar o botão desligado.
+  const ocupado = useRef(false);
+
+  if (ficha.isLoading) return <Carregando texto="Lendo o cliente no IXC…" />;
+  if (!ficha.data) {
+    return (
+      <Aviso
+        tom="erro"
+        acao={
+          <button type="button" className="btn btn-neutro btn-p" onClick={() => void ficha.refetch()}>
+            Tentar de novo
+          </button>
+        }
+      >
+        {mensagemErro(ficha.error)}
+      </Aviso>
+    );
+  }
+  const { cliente, contratos, atendimento, pagamentos, boletos } = ficha.data;
+
+  async function enviar(contrato: Contrato, opcao: Opcao) {
+    if (ocupado.current) return;
+    ocupado.current = true;
+    setPedido(null);
+    setEnviando(contrato.id);
+    let r: { ok: boolean; texto: string };
+    try {
+      const { liberadoAte } = (
+        await api.post<{ liberadoAte: string | null }>(
+          `/desbloqueio/clientes/${id}/contratos/${contrato.id}`,
+          { opcao, ciente: contrato.bloqueioManual },
+        )
+      ).data;
+      r = {
+        ok: true,
+        texto:
+          'Internet liberada, conferido no IXC.' +
+          (liberadoAte ? ` Não bloqueia de novo até ${diaBr(liberadoAte)}.` : ''),
+      };
+    } catch (e) {
+      r = { ok: false, texto: mensagemErro(e) };
+    }
+    setResultados((atual) => ({ ...atual, [contrato.id]: r }));
+    await qc.invalidateQueries({ queryKey: chave });
+    setEnviando(null);
+    ocupado.current = false;
+  }
+
+  return (
+    <>
+      <div className="mb-4 flex items-start justify-between gap-3">
+        <div className="min-w-0">
+          <h2 className="font-display text-lg font-semibold text-tinta-900">{cliente.nome}</h2>
+          <p className="text-sm text-tinta-500">{cliente.documento}</p>
+        </div>
+        <button
+          type="button"
+          className="btn btn-neutro btn-p shrink-0"
+          disabled={ficha.isFetching || enviando !== null}
+          onClick={() => {
+            setResultados({});
+            void ficha.refetch();
+          }}
+        >
+          {ficha.isFetching ? 'Lendo…' : 'Atualizar'}
+        </button>
+      </div>
+      {ficha.isError && <Aviso tom="erro">{mensagemErro(ficha.error)}</Aviso>}
+      {cliente.alerta && <Aviso tom="atencao">{cliente.alerta}</Aviso>}
+
+      <div className="space-y-4">
+        <Bloco titulo="Qual endereço desbloquear?" semPadding>
+          {contratos.length === 0 && <Vazio titulo="Nenhum contrato ativo no IXC" />}
+          <ul className="lista-dividida">
+            {contratos.map((c) => {
+              const r = resultados[c.id];
+              return (
+                <li key={c.id} className="space-y-2.5 px-4 py-4 md:px-5">
+                  <p className="font-medium text-tinta-900">{c.endereco}</p>
+                  <div className="flex flex-wrap gap-1.5">
+                    <Selo tom={c.situacao === 'A' ? 'pago' : c.bloqueioManual ? 'atencao' : c.pode ? 'erro' : 'neutro'}>
+                      {c.situacaoNome}
+                    </Selo>
+                    {c.plano && <Selo>Plano {c.plano}</Selo>}
+                  </div>
+                  {c.bloqueioManual && (
+                    <p className="rounded-xl border border-amber-200 bg-amber-50 px-3 py-2 text-sm text-amber-900 dark:border-amber-500/30 dark:bg-amber-500/10 dark:text-amber-200">
+                      <strong>Bloqueio manual.</strong> Pode ser uma pausa pedida pelo cliente, e não falta de
+                      pagamento.{' '}
+                      {atendimento &&
+                        (atendimento.texto
+                          ? `Atendimento de ${diaBr(atendimento.data)}: “${atendimento.texto}”`
+                          : 'Não deu para ler os atendimentos: confira no IXC.')}
+                    </p>
+                  )}
+                  {c.pode && c.confiancaRestrita && (
+                    <p className="text-[12px] text-tinta-500">
+                      O IXC restringe o desbloqueio de confiança neste contrato e pode recusar.
+                    </p>
+                  )}
+                  {c.pode && c.ultimaConfianca && (
+                    <p className="text-[12px] text-tinta-500">
+                      Último desbloqueio de confiança: {diaBr(c.ultimaConfianca)}.
+                    </p>
+                  )}
+                  {c.situacao === 'A' && c.confiancaAtiva && c.liberadoAte && (
+                    <p className="text-[12px] text-tinta-500">
+                      Em desbloqueio de confiança até {diaBr(c.liberadoAte)}.
+                    </p>
+                  )}
+                  {r && (
+                    <p role="status" className={`text-sm font-medium ${r.ok ? 'text-emerald-700 dark:text-emerald-300' : 'text-rose-700 dark:text-rose-300'}`}>
+                      {r.texto}
+                    </p>
+                  )}
+                  {enviando === c.id && <p className="text-sm text-tinta-600">Aguardando o IXC…</p>}
+                  {c.pode && enviando !== c.id && (
+                    <div className="grid gap-2 sm:grid-cols-2">
+                      {(['confianca', 'temporaria'] as const).map((o) => (
+                        <button
+                          key={o}
+                          type="button"
+                          disabled={enviando !== null || ficha.isFetching}
+                          onClick={() => setPedido({ contrato: c, opcao: o })}
+                          className={`btn ${o === 'confianca' ? 'btn-primario' : 'btn-neutro'}`}
+                        >
+                          {OPCOES[o].nome}
+                        </button>
+                      ))}
+                    </div>
+                  )}
+                </li>
+              );
+            })}
+          </ul>
+        </Bloco>
+
+        <Bloco titulo="Últimos 3 pagamentos" semPadding>
+          {pagamentos.length === 0 && <Vazio titulo="Nenhum pagamento no IXC" />}
+          <ul className="lista-dividida">
+            {pagamentos.map((p) => (
+              <li key={p.id} className="flex items-center justify-between gap-3 px-4 py-3 md:px-5">
+                <span>
+                  <span className="block text-sm font-medium text-tinta-900">Pago em {diaBr(p.pagoEm)}</span>
+                  <span className="block text-[12px] text-tinta-500">Vencimento {diaBr(p.vencimento)}</span>
+                </span>
+                <span className="flex flex-col items-end gap-1">
+                  <span className="text-sm font-semibold tabular-nums text-tinta-900">{formatBRL(p.valor)}</span>
+                  <Selo pequeno tom={p.diasDeAtraso > 0 ? 'erro' : 'pago'}>
+                    {p.diasDeAtraso > 0 ? atraso(p.diasDeAtraso) : 'Em dia'}
+                  </Selo>
+                </span>
+              </li>
+            ))}
+          </ul>
+        </Bloco>
+
+        <Bloco
+          titulo={boletos[0]?.vencido ? (boletos.length > 1 ? `${boletos.length} boletos vencidos` : 'Boleto vencido') : 'Próximo boleto'}
+          semPadding
+        >
+          {boletos.length === 0 && <Vazio titulo="Nenhum boleto em aberto no IXC" />}
+          <ul className="lista-dividida">
+            {boletos.map((b) => (
+              <BoletoNaTela key={b.id} clienteId={id} boleto={b} mostraEndereco={contratos.length > 1} />
+            ))}
+          </ul>
+        </Bloco>
+      </div>
+
+      {pedido && (
+        <Confirmacao
+          cliente={cliente.nome}
+          contrato={pedido.contrato}
+          opcao={pedido.opcao}
+          onFechar={() => setPedido(null)}
+          onConfirmar={() => void enviar(pedido.contrato, pedido.opcao)}
+        />
+      )}
+    </>
+  );
+}
+
+function Confirmacao({
+  cliente,
+  contrato,
+  opcao,
+  onFechar,
+  onConfirmar,
+}: {
+  cliente: string;
+  contrato: Contrato;
+  opcao: Opcao;
+  onFechar: () => void;
+  onConfirmar: () => void;
+}) {
+  const [ciente, setCiente] = useState(false);
+  return (
+    <Janela titulo={`${OPCOES[opcao].nome}?`} onFechar={onFechar} guardaSozinha>
+      <div className="space-y-4">
+        <div>
+          <p className="font-semibold text-tinta-900">{cliente}</p>
+          <p className="text-sm text-tinta-700">{contrato.endereco}</p>
+          {contrato.plano && <p className="text-sm text-tinta-500">Plano {contrato.plano}</p>}
+        </div>
+        <p className="text-sm text-tinta-600">A internet deste endereço será liberada agora no IXC.</p>
+        {contrato.bloqueioManual && (
+          <label className="flex cursor-pointer items-start gap-3 text-sm text-tinta-800">
+            <input
+              type="checkbox"
+              checked={ciente}
+              onChange={(e) => setCiente(e.target.checked)}
+              className="mt-0.5 h-5 w-5 shrink-0"
+            />
+            O bloqueio é manual e pode ser pausa. Conferi, e é para liberar mesmo assim.
+          </label>
+        )}
+        <div className="flex justify-end gap-2">
+          <button type="button" className="btn btn-neutro" onClick={onFechar}>
+            Voltar
+          </button>
+          <button
+            type="button"
+            className="btn btn-primario"
+            disabled={contrato.bloqueioManual && !ciente}
+            onClick={onConfirmar}
+          >
+            {OPCOES[opcao].botao}
+          </button>
+        </div>
+      </div>
+    </Janela>
+  );
+}
+
+function BoletoNaTela({
+  clienteId,
+  boleto,
+  mostraEndereco,
+}: {
+  clienteId: number;
+  boleto: Boleto;
+  mostraEndereco: boolean;
+}) {
+  const [pix, setPix] = useState<{ codigo: string; valor: number } | null>(null);
+  const [buscando, setBuscando] = useState(false);
+  const [aviso, setAviso] = useState<{ erro: boolean; texto: string } | null>(null);
+
+  async function copiarBarras() {
+    const ok = await copiar(boleto.codigoDeBarras ?? '');
+    setAviso({ erro: !ok, texto: ok ? 'Código de barras copiado.' : 'Não deu para copiar neste aparelho.' });
+  }
+  async function copiarPix() {
+    let p = pix;
+    if (!p) {
+      setBuscando(true);
+      setAviso(null);
+      try {
+        p = (
+          await api.post<{ codigo: string; valor: number }>(`/desbloqueio/clientes/${clienteId}/pix`, {
+            tituloId: boleto.id,
+          })
+        ).data;
+        setPix(p);
+      } catch (e) {
+        setAviso({ erro: true, texto: mensagemErro(e) });
+        return;
+      } finally {
+        setBuscando(false);
+      }
+    }
+    // O iPhone só copia no próprio toque: o código fica na tela para o segundo.
+    const ok = await copiar(p.codigo);
+    setAviso({
+      erro: false,
+      texto: ok
+        ? `Código Pix copiado (${formatBRL(p.valor)}).`
+        : 'O código Pix está aqui embaixo. Toque de novo em Copiar código Pix.',
+    });
+  }
+
+  return (
+    <li className="space-y-2.5 px-4 py-4 md:px-5">
+      <div className="flex items-start justify-between gap-3">
+        <span className="min-w-0">
+          <span className="block text-sm font-medium text-tinta-900">
+            {boleto.vencido ? 'Venceu' : 'Vence'} em {diaBr(boleto.vencimento)}
+          </span>
+          <span className="block text-[12px] text-tinta-500">
+            {boleto.vencido ? atraso(boleto.diasDeAtraso) : 'Próximo a vencer'}
+            {mostraEndereco && boleto.endereco ? ` · ${boleto.endereco}` : ''}
+          </span>
+        </span>
+        <span className="text-sm font-semibold tabular-nums text-tinta-900">{formatBRL(boleto.valor)}</span>
+      </div>
+      <div className="grid gap-2 sm:grid-cols-2">
+        <button type="button" className="btn btn-neutro" disabled={!boleto.codigoDeBarras} onClick={() => void copiarBarras()}>
+          Copiar código de barras
+        </button>
+        <button type="button" className="btn btn-neutro" disabled={buscando} onClick={() => void copiarPix()}>
+          {buscando ? 'Buscando o Pix…' : 'Copiar código Pix'}
+        </button>
+      </div>
+      {!boleto.codigoDeBarras && (
+        <p className="text-[12px] text-tinta-500">Este boleto não tem código de barras no IXC. Use o Pix.</p>
+      )}
+      {aviso && (
+        <p role="status" className={`text-sm ${aviso.erro ? 'text-rose-700 dark:text-rose-300' : 'text-emerald-700 dark:text-emerald-300'}`}>
+          {aviso.texto}
+        </p>
+      )}
+      {pix && (
+        <textarea readOnly rows={3} aria-label="Código Pix copia e cola" value={pix.codigo} className="campo break-all font-mono text-xs" />
+      )}
+    </li>
+  );
+}

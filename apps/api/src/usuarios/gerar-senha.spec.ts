@@ -29,6 +29,7 @@ describe('permissões do perfil', () => {
       patrocinio: 'nao',
       mapa: 'nao',
       atendimentos: 'nao',
+      desbloqueio: 'nao',
     });
   });
 });

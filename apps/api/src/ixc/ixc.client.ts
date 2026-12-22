@@ -137,8 +137,10 @@ export class IxcClient {
   async action(
     endpoint: string,
     body: Record<string, unknown>,
+    /** O `get_pix` pede o `ixcsoft: listar` das listagens. */
+    headers?: Record<string, string>,
   ): Promise<IxcActionResponse> {
-    return this.write('post', `/${endpoint}`, body);
+    return this.write('post', `/${endpoint}`, body, headers);
   }
 
   /**

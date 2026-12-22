@@ -6,6 +6,7 @@ import {
   MODULO_ALMOXARIFADO,
   MODULO_MAPA,
   MODULO_ATENDIMENTOS,
+  MODULO_DESBLOQUEIO,
   MODULO_OS,
   MODULO_PATROCINIO,
   MODULO_PONTUACAO,
@@ -53,6 +54,7 @@ const RelatorioDeOs = telaSobDemanda(() => import('./pages/os/Relatorio').then((
 const AtendimentosAbertos = telaSobDemanda(() =>
   import('./pages/atendimentos/Abertos').then((m) => m.AtendimentosAbertos),
 );
+const Desbloqueio = telaSobDemanda(() => import('./pages/desbloqueio/Desbloqueio').then((m) => m.Desbloqueio));
 const TecnicosDeOs = telaSobDemanda(() => import('./pages/os/Tecnicos').then((m) => m.Tecnicos));
 const Modulos = telaSobDemanda(() => import('./pages/Modulos').then((m) => m.Modulos));
 const ContasPagarInicio = telaSobDemanda(() => import('./pages/contas-pagar/Inicio').then((m) => m.Inicio));
@@ -224,6 +226,7 @@ const TELAS_DO_MODULO: Record<string, Array<{ preCarregar: () => void }>> = {
   ],
   os: [RegistrosDeOs, ConferenciaDeOs, Recolhidos, TecnicosDeOs, MateriaisDeOs, RelatorioDeOs, MinhaConta],
   atendimentos: [AtendimentosAbertos, MinhaConta],
+  desbloqueio: [Desbloqueio, MinhaConta],
   mapa: [MapaAoVivo, Rastreadores, MinhaConta],
   rh: [PastasRh, PastaDaEmpresa, RecibosDaFolha, Licitacoes, NotasFiscais, MinhaConta],
   seguranca: [Aprs, Formularios, Executantes, MinhaConta],
@@ -490,6 +493,20 @@ export default function App() {
         <Route path="so-atendimento" element={<AtendimentosAbertos key="so" modo="so" />} />
         <Route path="com-os" element={<AtendimentosAbertos key="com-os" modo="com-os" />} />
         <Route path="abertos" element={<Navigate to="/atendimentos/so-atendimento" replace />} />
+        <Route path="minha-conta" element={<MinhaConta />} />
+      </Route>
+
+      {/* Desbloqueio — a internet do cliente, pelo endereço do contrato. */}
+      <Route
+        path="/desbloqueio"
+        element={
+          <Protegida>
+            <Layout modulo={MODULO_DESBLOQUEIO} />
+          </Protegida>
+        }
+      >
+        <Route index element={<Navigate to="cliente" replace />} />
+        <Route path="cliente" element={<Desbloqueio />} />
         <Route path="minha-conta" element={<MinhaConta />} />
       </Route>
 

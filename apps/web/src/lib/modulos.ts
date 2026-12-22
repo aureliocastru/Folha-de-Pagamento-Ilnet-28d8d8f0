@@ -1,4 +1,5 @@
 import {
+  IconeCadeado,
   IconeCaixa,
   IconeCalculo,
   IconeCalendarioVolta,
@@ -513,6 +514,22 @@ const atendimentos: Modulo = {
   ],
 };
 
+/**
+ * Desbloqueio — a internet do cliente bloqueado: achar por nome, CPF ou CNPJ,
+ * escolher o endereço e liberar no IXC, vendo os últimos pagamentos dele.
+ */
+const desbloqueio: Modulo = {
+  id: 'desbloqueio',
+  nome: 'Desbloqueio',
+  descricao: 'Liberar a internet do cliente no IXC e copiar o boleto ou o Pix dele',
+  base: '/desbloqueio',
+  inicio: 'cliente',
+  icone: IconeCadeado,
+  tom: 'bg-indigo-500/15 text-indigo-300',
+  papeis: ['ADMIN', 'RH', 'VISUALIZADOR'],
+  menu: [{ to: 'cliente', label: 'Desbloquear cliente', icone: IconeCadeado }],
+};
+
 /** A ordem daqui é a ordem dos cartões na tela de módulos. */
 export const MODULOS: Modulo[] = [
   contasPagar,
@@ -520,6 +537,7 @@ export const MODULOS: Modulo[] = [
   os,
   mapa,
   atendimentos,
+  desbloqueio,
   rh,
   seguranca,
   patrocinio,
@@ -557,6 +575,7 @@ export const MODULO_PONTUACAO = pontuacao;
 export const MODULO_PATROCINIO = patrocinio;
 export const MODULO_MAPA = mapa;
 export const MODULO_ATENDIMENTOS = atendimentos;
+export const MODULO_DESBLOQUEIO = desbloqueio;
 
 /**
  * A tela do colaborador — a pontuação, o abastecimento e a análise de risco de
