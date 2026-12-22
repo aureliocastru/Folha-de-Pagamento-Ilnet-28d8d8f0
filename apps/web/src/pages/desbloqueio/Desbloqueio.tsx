@@ -416,7 +416,9 @@ function Confirmacao({
         )}
         <p className="text-sm text-tinta-600">
           {contrato.pode
-            ? 'A internet deste endereço será liberada agora no IXC.'
+            ? opcao === 'data'
+              ? 'A internet será liberada agora, mesmo com os outros desbloqueios já usados, e não bloqueia por atraso até essa data.'
+              : 'A internet deste endereço será liberada agora no IXC.'
             : 'O IXC não bloqueia este endereço por atraso até essa data.'}
         </p>
         {contrato.bloqueioManual && (

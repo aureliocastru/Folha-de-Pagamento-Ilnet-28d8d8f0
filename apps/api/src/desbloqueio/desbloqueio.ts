@@ -11,7 +11,13 @@ export type Opcao = 'confianca' | 'temporaria';
  * IXC usa: a coleção Postman diz `get_id`, a página da wiki diz `id`. Só com
  * `get_id` ele respondeu sem erro e não fez nada (contrato 16964, 22/12/2026).
  */
-export const OPCOES: Record<Opcao, { nome: string; recurso: string; corpo: (id: number) => Linha }> = {
+interface Botao {
+  nome: string;
+  recurso: string;
+  corpo: (id: number) => Linha;
+}
+
+export const OPCOES: Record<Opcao, Botao> = {
   confianca: {
     nome: 'Desbloqueio de confiança',
     recurso: 'desbloqueio_confianca',
@@ -22,6 +28,17 @@ export const OPCOES: Record<Opcao, { nome: string; recurso: string; corpo: (id: 
     recurso: 'cliente_contrato_btn_lib_temp_24722',
     corpo: (id) => ({ id: String(id), get_id: String(id) }),
   },
+};
+
+/**
+ * O "Liberar manualmente (A)" do contrato. Não tem a trava dos outros dois (uma
+ * vez, e só de novo depois de pagar): por isso só vai junto de uma data
+ * escolhida, no "Não bloquear até".
+ */
+export const LIBERAR_MANUALMENTE: Botao = {
+  nome: 'Liberar manualmente',
+  recurso: 'cliente_contrato_15464',
+  corpo: (id) => ({ id_contrato: String(id) }),
 };
 
 /** `status_internet` do contrato. Só o bloqueado (ou reduzido) tem o que liberar. */
@@ -210,12 +227,13 @@ function procurar(v: unknown, fundo: number): string | null {
 
 /**
  * O que o IXC respondeu a um botão. A recusa às vezes vem numa página HTML com
- * o JSON no meio, e não como erro: lida só pelo `message`, ela sumia.
+ * o JSON no meio, e não como erro: lida só pelo `message`, ela sumia. O
+ * temporário responde em português: `{ tipo: "erro", codigo, mensagem }`.
  */
 export function lerResposta(v: unknown): { erro: boolean; texto: string } {
   const cru = typeof v === 'string' ? v : JSON.stringify(v ?? '');
-  const json = /\{\s*\\?"type\\?"[\s\S]*\}/.exec(cru)?.[0];
-  let dados: { type?: unknown; message?: unknown; mensagem?: unknown } = {};
+  const json = /\{\s*\\?"(?:type|tipo)\\?"[\s\S]*\}/.exec(cru)?.[0];
+  let dados: { type?: unknown; tipo?: unknown; message?: unknown; mensagem?: unknown } = {};
   for (const tentativa of [json, json?.replace(/\\"/g, '"')]) {
     try {
       if (tentativa) dados = JSON.parse(tentativa) as typeof dados;
@@ -224,7 +242,7 @@ export function lerResposta(v: unknown): { erro: boolean; texto: string } {
     }
   }
   return {
-    erro: String(dados.type ?? '').toLowerCase() === 'error',
+    erro: /^(error|erro)$/i.test(String(dados.type ?? dados.tipo ?? '')),
     texto: motivoLimpo(dados.message ?? dados.mensagem ?? (typeof v === 'string' ? v : '')),
   };
 }

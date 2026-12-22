@@ -14,6 +14,7 @@ import {
   boletosAPagar,
   comoBuscar,
   dia,
+  LIBERAR_MANUALMENTE,
   edicaoDoNaoBloquear,
   enderecoDoContrato,
   lerPdf,
@@ -207,12 +208,15 @@ export class DesbloqueioService {
     pedido: { opcao: Opcao; ciente?: boolean },
     quem: string,
   ): Promise<{ liberadoAte: string | null }> {
-    return this.umPorVez(contratoId, () => this.pedirAoIxc(clienteId, contratoId, pedido, quem));
+    return this.umPorVez(contratoId, () =>
+      this.pedirAoIxc(clienteId, contratoId, OPCOES[pedido.opcao], pedido.ciente, quem),
+    );
   }
 
   /**
-   * O "Não bloquear até" do contrato. O bloqueado é liberado antes, pelo mesmo
-   * "Liberar temporariamente": a data sozinha não religa a internet.
+   * O "Não bloquear até" do contrato. O bloqueado é liberado antes, pelo
+   * "Liberar manualmente": a data sozinha não religa a internet, e este é o
+   * que vale mesmo com o de confiança e o temporário já usados.
    */
   async naoBloquearAte(
     clienteId: number,
@@ -232,7 +236,7 @@ export class DesbloqueioService {
         throw new ConflictException(`${situacaoDaInternet(antes.status_internet).nome}: resolva no IXC.`);
       }
       if (liberou) {
-        await this.pedirAoIxc(clienteId, contratoId, { opcao: 'temporaria', ciente: pedido.ciente }, quem);
+        await this.pedirAoIxc(clienteId, contratoId, LIBERAR_MANUALMENTE, pedido.ciente, quem);
       }
       try {
         await this.gravarNaoBloquear(clienteId, contratoId, pedido.ate, quem);
@@ -304,7 +308,8 @@ export class DesbloqueioService {
   private async pedirAoIxc(
     clienteId: number,
     contratoId: number,
-    pedido: { opcao: Opcao; ciente?: boolean },
+    opcao: (typeof OPCOES)[Opcao],
+    ciente: boolean | undefined,
     quem: string,
   ) {
     const contrato = () => this.ixc.getById<Linha>('cliente_contrato', 'cliente_contrato.id', contratoId);
@@ -317,13 +322,12 @@ export class DesbloqueioService {
           : `${situacao.nome}: não é bloqueio por falta de pagamento. Resolva no IXC.`,
       );
     }
-    if (antes.status_internet === 'CM' && pedido.ciente !== true) {
+    if (antes.status_internet === 'CM' && ciente !== true) {
       throw new ConflictException(
         'O bloqueio é manual e pode ser uma pausa pedida pelo cliente. Confirme que é para liberar mesmo assim.',
       );
     }
 
-    const opcao = OPCOES[pedido.opcao];
     const registro = `${opcao.nome} — contrato ${contratoId}, cliente ${clienteId}, por ${quem}`;
     this.logger.log(`${registro}: enviando (estava ${String(antes.status_internet)}).`);
 

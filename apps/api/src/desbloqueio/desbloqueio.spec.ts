@@ -62,6 +62,8 @@ describe('desbloqueio: as respostas do IXC', () => {
   it('a recusa numa página HTML é recusa, com o motivo', () => {
     expect(lerResposta(pagina)).toEqual({ erro: true, texto: 'Sem permissão' });
     expect(lerResposta(JSON.stringify(pagina))).toEqual({ erro: true, texto: 'Sem permissão' });
+    // Como o temporário respondeu no contrato 2011, em 22/12/2026.
+    expect(lerResposta({ tipo: 'erro', codigo: '113', mensagem: 'Não está disponível, \r\n      este recurso foi usado.' })).toEqual({ erro: true, texto: 'Não está disponível, este recurso foi usado.' });
     expect(lerResposta({ type: 'success', message: 'ok' })).toEqual({ erro: false, texto: 'ok' });
     expect(lerResposta('<p>Página sem permissão</p>')).toEqual({ erro: false, texto: 'Página sem permissão' });
   });
@@ -169,6 +171,7 @@ describe('desbloqueio: o pedido ao IXC', () => {
     contrato.status_internet = 'CA';
     await expect(service.naoBloquearAte(1, 50, { ate }, 'Ana')).resolves.toMatchObject({ liberou: true });
     expect(action).toHaveBeenCalledTimes(1);
+    expect(action).toHaveBeenCalledWith('cliente_contrato_15464', { id_contrato: '50' });
   });
 
   it('não bloquear até: data errada, outro cliente e manual sem ciência não vão ao IXC', async () => {
