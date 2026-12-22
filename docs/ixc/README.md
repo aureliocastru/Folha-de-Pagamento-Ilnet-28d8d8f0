@@ -28,6 +28,7 @@ Troque `BUSCA` pelo que procura (`baixa`, `fornecedor`, `auditoria`…).
 | Ler as baixas (o dia em que o dinheiro saiu) | `fn_apagar_baixas` (GET) | **não documentado**; sondado em tempo de execução (ver abaixo) |
 | Desbloqueio de confiança do contrato | `desbloqueio_confianca` (POST `{ id }`) | documentado; pelos logs do contrato, põe `status_internet` A, `desbloqueio_confianca_ativo` S e `nao_bloquear_ate` em 2 dias (lido em 22/12/2026) |
 | Liberar temporariamente o contrato | `cliente_contrato_btn_lib_temp_24722` (POST `{ id, get_id }`) | documentado — a coleção diz `get_id`, mas só com ele o IXC responde sem erro e **não faz nada** (22/12/2026, contrato 16964); a wiki diz `id`. **Com `id` ainda não conferido na base**; pela tela do IXC, põe `status_internet` A e `nao_bloquear_ate` em 3 dias |
+| "Não bloquear até" do contrato | `cliente_contrato/{id}` (PUT, contrato inteiro relido, `nao_bloquear_ate` em DD/MM/AAAA) | documentado — **ainda não conferido na base**; não há botão próprio. O app relê e avisa se outro campo mudou |
 | PDF da segunda via de um título | `get_boleto` (GET, `tipo_boleto: "arquivo"`, `base64: "S"`, `atualiza_boleto: "N"`) | **conferido na base** (22/12/2026), boleto e Pix: responde o PDF em base64 como texto; a recusa vem numa página HTML com o JSON do erro no meio, e HTTP 200 |
 | Copia e cola do Pix de um título | `get_pix` (POST `{ id_areceber, retornar_qrcode: "S" }`, com `ixcsoft: listar`) | documentado; é o formato que o sistema de Cobranças já usa em produção |
 | Fornecedores | `fornecedor` | documentado |

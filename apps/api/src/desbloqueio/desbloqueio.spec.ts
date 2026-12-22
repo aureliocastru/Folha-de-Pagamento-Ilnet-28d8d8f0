@@ -1,5 +1,5 @@
 import type { IxcClient } from '../ixc/ixc.client';
-import { boletosAPagar, comoBuscar, enderecoDoContrato, lerPdf, lerPix, lerResposta, ultimosPagamentos, type Linha } from './desbloqueio';
+import { boletosAPagar, comoBuscar, edicaoDoNaoBloquear, enderecoDoContrato, lerPdf, lerPix, lerResposta, mudouSemPedir, ultimosPagamentos, type Linha } from './desbloqueio';
 import { DesbloqueioService } from './desbloqueio.service';
 
 const titulo = (id: number, venc: string, extra: Linha = {}): Linha => ({
@@ -78,6 +78,7 @@ describe('desbloqueio: o pedido ao IXC', () => {
   let contrato: Linha;
   let titulos: Linha[];
   let action: jest.Mock;
+  let update: jest.Mock;
   let service: DesbloqueioService;
 
   beforeEach(() => {
@@ -87,7 +88,13 @@ describe('desbloqueio: o pedido ao IXC', () => {
       contrato = { ...contrato, status_internet: 'A', nao_bloquear_ate: '2026-12-25' };
       return { type: 'success' };
     });
+    update = jest.fn(async (_t: string, _id: number, corpo: Linha) => {
+      const [d, m, a] = String(corpo.nao_bloquear_ate).split('/');
+      contrato = { ...contrato, nao_bloquear_ate: `${a}-${m}-${d}` };
+      return { type: 'success' };
+    });
     const ixc = {
+      update,
       getById: jest.fn(async () => ({ ...contrato })),
       listAll: jest.fn(async () => titulos),
       action,
@@ -149,6 +156,45 @@ describe('desbloqueio: o pedido ao IXC', () => {
     const r = await Promise.allSettled([pedir(), pedir({ opcao: 'temporaria' })]);
     expect(r.map((x) => x.status)).toEqual(['fulfilled', 'rejected']);
     expect(action).toHaveBeenCalledTimes(1);
+  });
+
+  const emDias = (n: number) => new Date(Date.now() + n * 86_400_000).toISOString().slice(0, 10);
+
+  it('não bloquear até: no liberado grava a data; no bloqueado libera antes', async () => {
+    contrato = { ...contrato, status_internet: 'A', nao_bloquear_ate: '0000-00-00', data_ativacao: '2026-03-19', obs: 'x' };
+    const ate = emDias(10);
+    await expect(service.naoBloquearAte(1, 50, { ate }, 'Ana')).resolves.toEqual({ liberadoAte: ate, liberou: false });
+    expect(action).not.toHaveBeenCalled();
+    expect(update).toHaveBeenCalledWith('cliente_contrato', 50, expect.objectContaining({ id_cliente: '1', obs: 'x', data_ativacao: '19/03/2026', nao_bloquear_ate: ate.split('-').reverse().join('/') }));
+    contrato.status_internet = 'CA';
+    await expect(service.naoBloquearAte(1, 50, { ate }, 'Ana')).resolves.toMatchObject({ liberou: true });
+    expect(action).toHaveBeenCalledTimes(1);
+  });
+
+  it('não bloquear até: data errada, outro cliente e manual sem ciência não vão ao IXC', async () => {
+    for (const ate of [emDias(-3), emDias(400), '2026-02-x1']) {
+      await expect(service.naoBloquearAte(1, 50, { ate }, 'Ana')).rejects.toThrow(/Escolha uma data/);
+    }
+    await expect(service.naoBloquearAte(2, 50, { ate: emDias(5) }, 'Ana')).rejects.toThrow(/não é deste cliente/);
+    contrato.status_internet = 'CM';
+    await expect(service.naoBloquearAte(1, 50, { ate: emDias(5) }, 'Ana')).rejects.toThrow(/manual/);
+    expect(action).not.toHaveBeenCalled();
+    expect(update).not.toHaveBeenCalled();
+  });
+
+  it('não bloquear até: se outro campo do contrato mudou, avisa qual', async () => {
+    contrato = { ...contrato, status_internet: 'A', endereco: 'Rua A' };
+    update.mockImplementation(async () => {
+      contrato = { ...contrato, endereco: '' };
+      return { type: 'success' };
+    });
+    await expect(service.naoBloquearAte(1, 50, { ate: emDias(5) }, 'Ana')).rejects.toThrow(/outros campos.*endereco/);
+    expect(update).toHaveBeenCalledTimes(1);
+  });
+
+  it('a edição leva o contrato inteiro; vazio e zero não contam como mudança', () => {
+    expect(edicaoDoNaoBloquear({ id: '1', data: '0000-00-00', obs: '' }, '2026-12-30')).toEqual({ id: '1', data: '0000-00-00', obs: '', nao_bloquear_ate: '30/12/2026' });
+    expect(mudouSemPedir({ a: '0000-00-00', b: '0.00', c: 'x', nao_bloquear_ate: '' }, { a: '', b: '', c: 'y', nao_bloquear_ate: '2026-12-30' })).toEqual(['c']);
   });
 
   it('Pix só do boleto em aberto daquele cliente', async () => {

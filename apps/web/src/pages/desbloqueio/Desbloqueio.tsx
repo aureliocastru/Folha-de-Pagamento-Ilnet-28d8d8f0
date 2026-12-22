@@ -10,8 +10,9 @@ import {
   Selo,
   Vazio,
 } from '../../components/ui';
+import { CampoDeData } from '../../components/CampoDeData';
 import { api, mensagemErro, mensagemErroDeArquivo } from '../../lib/api';
-import { formatBRL } from '../../lib/format';
+import { formatBRL, hojeEmBrasilia } from '../../lib/format';
 
 interface Achado {
   id: number;
@@ -61,14 +62,18 @@ interface Ficha {
   boletos: Boleto[];
 }
 
-type Opcao = 'confianca' | 'temporaria';
+type Opcao = 'confianca' | 'temporaria' | 'data';
 const OPCOES: Record<Opcao, { nome: string; botao: string }> = {
   confianca: { nome: 'Desbloqueio de confiança', botao: 'Desbloquear' },
   temporaria: { nome: 'Liberar temporariamente', botao: 'Liberar' },
+  data: { nome: 'Não bloquear até…', botao: 'Gravar' },
 };
 
 /** Dia puro do IXC ("AAAA-MM-DD"), sem passar por fuso. */
 const diaBr = (iso: string | null) => (iso ? iso.split('-').reverse().join('/') : '—');
+/** Hoje mais tantos dias, "AAAA-MM-DD". */
+const daquiA = (dias: number) =>
+  new Date(Date.parse(hojeEmBrasilia()) + dias * 86_400_000).toISOString().slice(0, 10);
 const atraso = (n: number) => `${n} ${n === 1 ? 'dia' : 'dias'} de atraso`;
 
 async function copiar(texto: string): Promise<boolean> {
@@ -211,23 +216,24 @@ function FichaDoCliente({ id }: { id: number }) {
   }
   const { cliente, contratos, atendimento, pagamentos, boletos } = ficha.data;
 
-  async function enviar(contrato: Contrato, opcao: Opcao) {
+  async function enviar(contrato: Contrato, opcao: Opcao, ate: string) {
     if (ocupado.current) return;
     ocupado.current = true;
     setPedido(null);
     setEnviando(contrato.id);
     let r: { ok: boolean; texto: string };
     try {
-      const { liberadoAte } = (
-        await api.post<{ liberadoAte: string | null }>(
-          `/desbloqueio/clientes/${id}/contratos/${contrato.id}`,
-          { opcao, ciente: contrato.bloqueioManual },
-        )
+      const rota = `/desbloqueio/clientes/${id}/contratos/${contrato.id}`;
+      const ciente = contrato.bloqueioManual;
+      const { liberadoAte, liberou } = (
+        opcao === 'data'
+          ? await api.post<{ liberadoAte: string | null; liberou?: boolean }>(`${rota}/nao-bloquear`, { ate, ciente })
+          : await api.post<{ liberadoAte: string | null; liberou?: boolean }>(rota, { opcao, ciente })
       ).data;
       r = {
         ok: true,
         texto:
-          'Internet liberada, conferido no IXC.' +
+          (liberou === false ? 'Data gravada, conferido no IXC.' : 'Internet liberada, conferido no IXC.') +
           (liberadoAte ? ` Não bloqueia de novo até ${diaBr(liberadoAte)}.` : ''),
       };
     } catch (e) {
@@ -296,9 +302,10 @@ function FichaDoCliente({ id }: { id: number }) {
                       Último desbloqueio de confiança: {diaBr(c.ultimaConfianca)}.
                     </p>
                   )}
-                  {c.situacao === 'A' && c.confiancaAtiva && c.liberadoAte && (
+                  {c.liberadoAte && c.liberadoAte >= hojeEmBrasilia() && (
                     <p className="text-[12px] text-tinta-500">
-                      Em desbloqueio de confiança até {diaBr(c.liberadoAte)}.
+                      Não bloquear até {diaBr(c.liberadoAte)}
+                      {c.confiancaAtiva ? ' (desbloqueio de confiança)' : ''}.
                     </p>
                   )}
                   {r && (
@@ -307,15 +314,15 @@ function FichaDoCliente({ id }: { id: number }) {
                     </p>
                   )}
                   {enviando === c.id && <p className="text-sm text-tinta-600">Aguardando o IXC…</p>}
-                  {c.pode && enviando !== c.id && (
+                  {(c.pode || c.situacao === 'A') && enviando !== c.id && (
                     <div className="grid gap-2 sm:grid-cols-2">
-                      {(['confianca', 'temporaria'] as const).map((o) => (
+                      {(c.pode ? (['confianca', 'temporaria', 'data'] as const) : (['data'] as const)).map((o) => (
                         <button
                           key={o}
                           type="button"
                           disabled={enviando !== null || ficha.isFetching}
                           onClick={() => setPedido({ contrato: c, opcao: o })}
-                          className={`btn ${o === 'confianca' ? 'btn-primario' : 'btn-neutro'}`}
+                          className={`btn ${o === 'confianca' ? 'btn-primario' : 'btn-neutro'} ${o === 'data' ? 'sm:col-span-2' : ''}`}
                         >
                           {OPCOES[o].nome}
                         </button>
@@ -367,7 +374,7 @@ function FichaDoCliente({ id }: { id: number }) {
           contrato={pedido.contrato}
           opcao={pedido.opcao}
           onFechar={() => setPedido(null)}
-          onConfirmar={() => void enviar(pedido.contrato, pedido.opcao)}
+          onConfirmar={(ate) => void enviar(pedido.contrato, pedido.opcao, ate)}
         />
       )}
     </>
@@ -385,18 +392,33 @@ function Confirmacao({
   contrato: Contrato;
   opcao: Opcao;
   onFechar: () => void;
-  onConfirmar: () => void;
+  onConfirmar: (ate: string) => void;
 }) {
   const [ciente, setCiente] = useState(false);
+  const hoje = hojeEmBrasilia();
+  const [ate, setAte] = useState(contrato.liberadoAte && contrato.liberadoAte > hoje ? contrato.liberadoAte : daquiA(3));
+  const datavel = ate >= hoje && ate <= daquiA(180);
   return (
-    <Janela titulo={`${OPCOES[opcao].nome}?`} onFechar={onFechar} guardaSozinha>
+    <Janela titulo={opcao === 'data' ? 'Não bloquear até' : `${OPCOES[opcao].nome}?`} onFechar={onFechar} guardaSozinha>
       <div className="space-y-4">
         <div>
           <p className="font-semibold text-tinta-900">{cliente}</p>
           <p className="text-sm text-tinta-700">{contrato.endereco}</p>
           {contrato.plano && <p className="text-sm text-tinta-500">Plano {contrato.plano}</p>}
         </div>
-        <p className="text-sm text-tinta-600">A internet deste endereço será liberada agora no IXC.</p>
+        {opcao === 'data' && (
+          <div className="max-w-xs">
+            <label className="rotulo" htmlFor="db-ate">
+              Não bloquear até
+            </label>
+            <CampoDeData id="db-ate" valor={ate} onChange={setAte} min={hoje} max={daquiA(180)} className="campo" />
+          </div>
+        )}
+        <p className="text-sm text-tinta-600">
+          {contrato.pode
+            ? 'A internet deste endereço será liberada agora no IXC.'
+            : 'O IXC não bloqueia este endereço por atraso até essa data.'}
+        </p>
         {contrato.bloqueioManual && (
           <label className="flex cursor-pointer items-start gap-3 text-sm text-tinta-800">
             <input
@@ -415,10 +437,10 @@ function Confirmacao({
           <button
             type="button"
             className="btn btn-primario"
-            disabled={contrato.bloqueioManual && !ciente}
-            onClick={onConfirmar}
+            disabled={(contrato.bloqueioManual && !ciente) || (opcao === 'data' && !datavel)}
+            onClick={() => onConfirmar(ate)}
           >
-            {OPCOES[opcao].botao}
+            {opcao === 'data' && contrato.pode ? 'Liberar e gravar' : OPCOES[opcao].botao}
           </button>
         </div>
       </div>

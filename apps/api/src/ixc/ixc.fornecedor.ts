@@ -281,7 +281,7 @@ export function montarEdicaoFornecedor(
  * "vazio" do MySQL) passa intocada — ela não é uma data, e traduzi-la só
  * trocaria um valor inválido por outro.
  */
-function dataParaEscrita(valor: string): string {
+export function dataParaEscrita(valor: string): string {
   const m = /^(\d{4})-(\d{2})-(\d{2})(.*)$/.exec(valor);
   if (!m || m[2] === '00' || m[3] === '00') return valor;
   return `${m[3]}/${m[2]}/${m[1]}${m[4]}`;

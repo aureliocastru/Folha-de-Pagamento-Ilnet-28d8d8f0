@@ -1,3 +1,4 @@
+import { dataParaEscrita } from '../ixc/ixc.fornecedor';
 import { parseIxcDecimal } from '../ixc/ixc.parse';
 
 export type Linha = Record<string, unknown>;
@@ -94,6 +95,29 @@ export function enderecoDoContrato(contrato: Linha, cliente: Linha, cidades: Map
       .filter(Boolean)
       .join(' · ') || 'Endereço não cadastrado no IXC'
   );
+}
+
+/**
+ * O corpo do `PUT /cliente_contrato/:id` que muda só o "Não bloquear até". O
+ * PUT do IXC reescreve a linha: vai o contrato inteiro, como foi lido, com as
+ * datas no formato da escrita (ver `montarEdicaoFornecedor`).
+ */
+export function edicaoDoNaoBloquear(contrato: Linha, ate: string): Linha {
+  const corpo = Object.fromEntries(
+    Object.entries(contrato).map(([k, v]) => [k, typeof v === 'string' ? dataParaEscrita(v) : v]),
+  );
+  return { ...corpo, nao_bloquear_ate: dataParaEscrita(ate) };
+}
+
+/** Mudam sozinhos a cada gravação, ou são o que se pediu para mudar. */
+const MUDAM = new Set(['nao_bloquear_ate', 'ultima_atualizacao']);
+const vazioIgual = (v: unknown) => {
+  const s = String(v ?? '').trim();
+  return /^(0+([.]0+)?|0000-00-00.*)$/.test(s) ? '' : s;
+};
+/** Os campos do contrato que mudaram sem ninguém pedir. Tem de vir vazio. */
+export function mudouSemPedir(antes: Linha, depois: Linha): string[] {
+  return Object.keys(antes).filter((k) => !MUDAM.has(k) && vazioIgual(antes[k]) !== vazioIgual(depois[k]));
 }
 
 export interface PagamentoFeito {

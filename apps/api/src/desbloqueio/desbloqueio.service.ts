@@ -14,11 +14,13 @@ import {
   boletosAPagar,
   comoBuscar,
   dia,
+  edicaoDoNaoBloquear,
   enderecoDoContrato,
   lerPdf,
   lerPix,
   lerResposta,
   motivoLimpo,
+  mudouSemPedir,
   situacaoDaInternet,
   ultimosPagamentos,
   type Linha,
@@ -29,6 +31,9 @@ const LIMITE_DA_BUSCA = 20;
 /** A releitura do contrato depois do pedido: quantas vezes, e a espera entre elas. */
 const RELEITURAS = 4;
 const ESPERA_MS = 1500;
+
+/** Até quando dá para segurar o bloqueio — protege do ano digitado errado. */
+const MAXIMO_DE_DIAS = 180;
 
 const esperar = (ms: number) => new Promise((ok) => setTimeout(ok, ms));
 const mensagem = (e: unknown) => (e instanceof Error ? e.message : String(e));
@@ -202,13 +207,95 @@ export class DesbloqueioService {
     pedido: { opcao: Opcao; ciente?: boolean },
     quem: string,
   ): Promise<{ liberadoAte: string | null }> {
-    // Dois cliques, ou duas pessoas no mesmo contrato: só o primeiro vai ao IXC.
+    return this.umPorVez(contratoId, () => this.pedirAoIxc(clienteId, contratoId, pedido, quem));
+  }
+
+  /**
+   * O "Não bloquear até" do contrato. O bloqueado é liberado antes, pelo mesmo
+   * "Liberar temporariamente": a data sozinha não religa a internet.
+   */
+  async naoBloquearAte(
+    clienteId: number,
+    contratoId: number,
+    pedido: { ate: string; ciente?: boolean },
+    quem: string,
+  ): Promise<{ liberadoAte: string | null; liberou: boolean }> {
+    const hoje = hojeNaData();
+    const dias = dia(pedido.ate) ? (Date.parse(pedido.ate) - Date.parse(hoje)) / 86_400_000 : NaN;
+    if (!(dias >= 0 && dias <= MAXIMO_DE_DIAS)) {
+      throw new BadRequestException(`Escolha uma data de hoje até ${MAXIMO_DE_DIAS} dias à frente.`);
+    }
+    return this.umPorVez(contratoId, async () => {
+      const antes = await this.contratoDoCliente(clienteId, contratoId);
+      const liberou = situacaoDaInternet(antes.status_internet).pode;
+      if (!liberou && antes.status_internet !== 'A') {
+        throw new ConflictException(`${situacaoDaInternet(antes.status_internet).nome}: resolva no IXC.`);
+      }
+      if (liberou) {
+        await this.pedirAoIxc(clienteId, contratoId, { opcao: 'temporaria', ciente: pedido.ciente }, quem);
+      }
+      try {
+        await this.gravarNaoBloquear(clienteId, contratoId, pedido.ate, quem);
+      } catch (e) {
+        throw liberou
+          ? new ConflictException(`A internet foi liberada, mas a data não foi gravada. ${mensagem(e)}`)
+          : e;
+      }
+      return { liberadoAte: pedido.ate, liberou };
+    });
+  }
+
+  private async gravarNaoBloquear(clienteId: number, contratoId: number, ate: string, quem: string) {
+    const registro = `Não bloquear até ${ate} — contrato ${contratoId}, cliente ${clienteId}, por ${quem}`;
+    // Relido agora: o PUT devolve o contrato inteiro, e a liberação acabou de mudá-lo.
+    const antes = await this.contratoDoCliente(clienteId, contratoId);
+    this.logger.log(`${registro}: enviando (estava ${dia(antes.nao_bloquear_ate) ?? 'vazio'}).`);
+    let doIxc = '';
+    try {
+      const r = await this.ixc.update('cliente_contrato', contratoId, edicaoDoNaoBloquear(antes, ate));
+      const lida = lerResposta(r);
+      doIxc = lida.texto;
+      this.logger.log(`${registro}: resposta do IXC: ${JSON.stringify(r).slice(0, 600)}`);
+    } catch (e) {
+      doIxc = motivoLimpo(mensagem(e));
+      this.logger.warn(`${registro}: ${doIxc}`);
+    }
+    const depois = await this.ler(() => this.contratoDoCliente(clienteId, contratoId));
+    const mudou = mudouSemPedir(antes, depois);
+    if (mudou.length > 0) {
+      // O contrato de antes fica no log: é com ele que se conserta.
+      this.logger.error(`${registro}: MUDOU ${mudou.join(', ')}. Antes: ${JSON.stringify(antes)}`);
+      throw new ConflictException(
+        `O IXC mudou outros campos do contrato (${mudou.join(', ')}). Confira o contrato no IXC.`,
+      );
+    }
+    if (dia(depois.nao_bloquear_ate) !== ate) {
+      this.logger.warn(`${registro}: não gravou (${doIxc}).`);
+      throw new ConflictException(`O IXC não gravou a data.${doIxc ? ` Resposta: ${doIxc}` : ''}`);
+    }
+    this.logger.log(`${registro}: gravado.`);
+  }
+
+  /** O contrato, relido — ativo e daquele cliente, ou não se mexe nele. */
+  private async contratoDoCliente(clienteId: number, contratoId: number): Promise<Linha> {
+    const c = await this.ler(() =>
+      this.ixc.getById<Linha>('cliente_contrato', 'cliente_contrato.id', contratoId),
+    );
+    if (!c || Number(c.id_cliente) !== clienteId) {
+      throw new ForbiddenException('Este contrato não é deste cliente.');
+    }
+    if (c.status !== 'A') throw new ConflictException('Este contrato não está ativo no IXC.');
+    return c;
+  }
+
+  /** Dois cliques, ou duas pessoas no mesmo contrato: só o primeiro vai ao IXC. */
+  private async umPorVez<T>(contratoId: number, fazer: () => Promise<T>): Promise<T> {
     if (this.emAndamento.has(contratoId)) {
-      throw new ConflictException('Já há um desbloqueio deste contrato em andamento. Aguarde.');
+      throw new ConflictException('Já há um pedido deste contrato em andamento. Aguarde.');
     }
     this.emAndamento.add(contratoId);
     try {
-      return await this.pedirAoIxc(clienteId, contratoId, pedido, quem);
+      return await fazer();
     } finally {
       this.emAndamento.delete(contratoId);
     }
@@ -221,11 +308,7 @@ export class DesbloqueioService {
     quem: string,
   ) {
     const contrato = () => this.ixc.getById<Linha>('cliente_contrato', 'cliente_contrato.id', contratoId);
-    const antes = await this.ler(contrato);
-    if (!antes || Number(antes.id_cliente) !== clienteId) {
-      throw new ForbiddenException('Este contrato não é deste cliente.');
-    }
-    if (antes.status !== 'A') throw new ConflictException('Este contrato não está ativo no IXC.');
+    const antes = await this.contratoDoCliente(clienteId, contratoId);
     const situacao = situacaoDaInternet(antes.status_internet);
     if (!situacao.pode) {
       throw new ConflictException(

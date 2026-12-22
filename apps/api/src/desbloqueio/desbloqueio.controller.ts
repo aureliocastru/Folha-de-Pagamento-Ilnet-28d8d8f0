@@ -1,6 +1,6 @@
 import { Body, Controller, Get, HttpCode, Param, ParseIntPipe, Post, Query, Req, Res, StreamableFile } from '@nestjs/common';
 import { Type } from 'class-transformer';
-import { IsBoolean, IsIn, IsInt, IsOptional, Min } from 'class-validator';
+import { IsBoolean, IsIn, IsInt, IsOptional, Matches, Min } from 'class-validator';
 import type { Request, Response } from 'express';
 import type { Opcao } from './desbloqueio';
 import { DesbloqueioService } from './desbloqueio.service';
@@ -10,6 +10,16 @@ class DesbloquearDto {
   opcao!: Opcao;
 
   /** Quem pediu conferiu que o bloqueio manual não é pausa. */
+  @IsOptional()
+  @IsBoolean()
+  ciente?: boolean;
+}
+
+class NaoBloquearDto {
+  /** "AAAA-MM-DD". */
+  @Matches(/^\d{4}-\d{2}-\d{2}$/, { message: 'Data inválida.' })
+  ate!: string;
+
   @IsOptional()
   @IsBoolean()
   ciente?: boolean;
@@ -77,5 +87,16 @@ export class DesbloqueioController {
     @Req() req: Request,
   ) {
     return this.service.desbloquear(id, contratoId, dto, quem(req));
+  }
+
+  @Post('clientes/:id/contratos/:contratoId/nao-bloquear')
+  @HttpCode(200)
+  naoBloquear(
+    @Param('id', ParseIntPipe) id: number,
+    @Param('contratoId', ParseIntPipe) contratoId: number,
+    @Body() dto: NaoBloquearDto,
+    @Req() req: Request,
+  ) {
+    return this.service.naoBloquearAte(id, contratoId, dto, quem(req));
   }
 }
