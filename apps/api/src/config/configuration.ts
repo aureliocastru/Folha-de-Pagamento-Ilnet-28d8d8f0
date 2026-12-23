@@ -46,7 +46,7 @@ const envSchema = z.object({
   MODOBANK_API_URL: z
     .string()
     .url()
-    .default('https://secureapi.sulcredi1-prod.onz.software/api/v2'),
+    .default('https://contas.amplea.coop.br/api/v2'),
   // APPROVAL_REQUIRED = o banco só paga depois que alguém aprovar lá; INSTANT
   // = paga na hora. Começa pedindo aprovação.
   MODOBANK_FLUXO: z.enum(['APPROVAL_REQUIRED', 'INSTANT']).default('APPROVAL_REQUIRED'),
