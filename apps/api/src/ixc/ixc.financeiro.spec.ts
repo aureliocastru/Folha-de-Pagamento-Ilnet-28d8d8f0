@@ -12,6 +12,7 @@ import {
   normalizarTipoChavePix,
   parseCodigosTipoChavePix,
   serializarCodigosTipoChavePix,
+  regimeDaContaContabil,
 } from './ixc.financeiro';
 
 describe('formatDataIxc / formatValorIxc', () => {
@@ -461,5 +462,18 @@ describe('serializarCodigosTipoChavePix', () => {
 
   it('nada aprendido vira texto vazio', () => {
     expect(serializarCodigosTipoChavePix({})).toBe('');
+  });
+});
+
+describe('regimeDaContaContabil', () => {
+  const ixc = (r: Record<string, unknown> | null) => ({ getById: jest.fn(async () => r) });
+
+  it('lê o regime da conta, e null quando não dá para saber', async () => {
+    expect(await regimeDaContaContabil(ixc({ previsao: 'N' }), 2443)).toBe('N');
+    expect(await regimeDaContaContabil(ixc({ previsao: 'S' }), '324')).toBe('S');
+    expect(await regimeDaContaContabil(ixc(null), 1)).toBeNull();
+    expect(await regimeDaContaContabil(ixc({ previsao: 'N' }), 0)).toBeNull();
+    const caiu = { getById: jest.fn().mockRejectedValue(new Error('fora')) };
+    expect(await regimeDaContaContabil(caiu, 324)).toBeNull();
   });
 });

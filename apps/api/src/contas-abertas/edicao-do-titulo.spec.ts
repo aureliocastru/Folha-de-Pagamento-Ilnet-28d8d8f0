@@ -57,6 +57,15 @@ describe('montarEdicao', () => {
     expect(p.data_emissao).toBe('15/08/2026');
   });
 
+  /** Título 36233: em Caixa, com a conta contábil em Competência. */
+  it('leva o regime da conta contábil, e sem ele o que o título tinha', async () => {
+    const emCaixa = { ...ATUAL, previsao: 'S' };
+    const pix = { tipoChave: null, mapaTipoChave: null };
+
+    expect((await montarEdicao(emCaixa, { valor: 200 }, pix, 'N')).previsao).toBe('N');
+    expect((await montarEdicao(emCaixa, { valor: 200 }, pix, null)).previsao).toBe('S');
+  });
+
   it('não mexe no que faz a conta existir para o IXC', async () => {
     const p = await montarEdicao(ATUAL, { valor: 200 });
 

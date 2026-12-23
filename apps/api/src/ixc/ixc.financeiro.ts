@@ -70,6 +70,45 @@ export interface ContaPagarInput {
   documento?: string | null;
   /** Número da nota fiscal, quando a despesa tem uma. */
   numeroNota?: string | null;
+  /** O regime da conta contábil (`regimeDaContaContabil`). Vazio = Caixa. */
+  regime?: RegimeContabil | null;
+}
+
+/** `previsao` no IXC: `S` = Caixa, `N` = Competência. */
+export type RegimeContabil = 'S' | 'N';
+
+/**
+ * O regime da conta contábil analítica, que o título tem de repetir.
+ *
+ * Em 23/12/2026 o IXC recusou a edição do título 36233 com "O regime contábil
+ * não pode ser alterado. Ele é definido pela conta contábil analítica": o
+ * título estava em `S` e a conta dele (2443, Equipamentos) em `N`.
+ *
+ * Null = não deu para saber. Uma leitura que falha não impede de gravar: quem
+ * chama segue com o que tinha, e o IXC diz se não serve.
+ */
+export async function regimeDaContaContabil(
+  ixc: {
+    getById(
+      recurso: string,
+      campo: string,
+      id: number | string,
+    ): Promise<Record<string, unknown> | null>;
+  },
+  contaContabilId: number | string,
+): Promise<RegimeContabil | null> {
+  if (!Number(contaContabilId)) return null;
+  try {
+    const conta = await ixc.getById(
+      'planejamento_analitico',
+      'planejamento_analitico.id',
+      contaContabilId,
+    );
+    const regime = String(conta?.previsao ?? '').trim().toUpperCase();
+    return regime === 'S' || regime === 'N' ? regime : null;
+  } catch {
+    return null;
+  }
 }
 
 /**
@@ -388,8 +427,10 @@ export function buildContaPagarPayload(
      * Não é o que segurava a conciliação (um título nosso já em `S` continuou
      * fora dela) — quem segurava é o `comunicado`, logo abaixo. Fica em `S`
      * porque é o regime da empresa, não porque conserta alguma coisa.
+     *
+     * A conta contábil manda: o IXC exige o regime dela no título.
      */
-    previsao: 'S',
+    previsao: input.regime ?? 'S',
     /*
      * "Comunicado com a Modobank" — se este título já foi passado ao banco que
      * paga por integração.

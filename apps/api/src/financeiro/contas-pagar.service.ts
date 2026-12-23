@@ -29,6 +29,7 @@ import {
   type MapaTipoChavePix,
   type StatusAuditoriaIxc,
   type TipoChavePix,
+  regimeDaContaContabil,
 } from '../ixc/ixc.financeiro';
 import { FaltasService } from '../funcionarios/faltas.service';
 import { PrismaService } from '../prisma/prisma.service';
@@ -1059,6 +1060,7 @@ export class ContasPagarService {
         codigoBarras: conta.codigoBarras,
         documento: conta.documento,
         numeroNota: conta.numeroNota,
+        regime: await regimeDaContaContabil(this.ixc, conta.contaContabil),
       });
 
       const { id: idFnApagar } = await this.ixc.create('fn_apagar', payload);

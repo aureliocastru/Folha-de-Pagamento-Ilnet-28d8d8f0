@@ -23,6 +23,8 @@ import {
   normalizarTipoChavePix,
   type MapaTipoChavePix,
   type TipoChavePix,
+  regimeDaContaContabil,
+  type RegimeContabil,
 } from '../ixc/ixc.financeiro';
 import { parseIxcDecimal, parseIxcId } from '../ixc/ixc.parse';
 import { PrismaService } from '../prisma/prisma.service';
@@ -1146,6 +1148,11 @@ export class PagamentosService {
      * edição falhar — deixar a conta reprovada por causa de um erro de rede
      * seria pior que não ter editado, porque ela pararia de ser pagável.
      */
+    // Lido antes de reprovar: a conta fica reprovada o mínimo possível.
+    const regime = await regimeDaContaContabil(
+      this.ixc,
+      paraOIxc.contaContabil ?? String(raw.id_conta ?? ''),
+    );
     const estavaAprovada = lerStatusAuditoria(raw) === 'A';
     if (estavaAprovada) {
       await this.auditar(idFnApagar, 'R', 'Reaberta para edição pelo ILNET FINANCE');
@@ -1155,7 +1162,7 @@ export class PagamentosService {
       await this.ixc.update(
         'fn_apagar',
         idFnApagar,
-        await montarEdicao(raw, paraOIxc, { tipoChave, mapaTipoChave }),
+        await montarEdicao(raw, paraOIxc, { tipoChave, mapaTipoChave }, regime),
       );
     } finally {
       if (estavaAprovada) {
@@ -1506,6 +1513,8 @@ export async function montarEdicao(
     tipoChave: TipoChavePix | null;
     mapaTipoChave: MapaTipoChavePix | null;
   } = { tipoChave: null, mapaTipoChave: null },
+  /** O regime da conta contábil do título; null = fica o que ele já tinha. */
+  regime: RegimeContabil | null = null,
 ): Promise<Record<string, unknown>> {
   const texto = (v: unknown) => String(v ?? '').trim();
 
@@ -1558,8 +1567,8 @@ export async function montarEdicao(
     obs: mudancas.observacao ?? texto(atual.obs),
     // O que decide se a conta existe para o financeiro do IXC não é mexido
     // aqui: uma edição de meio de pagamento não pode cancelar nem "desliberar"
-    // o título.
-    previsao: texto(atual.previsao) || 'N',
+    // o título. O regime é o da conta contábil, que o IXC confere.
+    previsao: regime ?? (texto(atual.previsao) || 'N'),
     liberado: texto(atual.liberado) || 'S',
   };
 }
