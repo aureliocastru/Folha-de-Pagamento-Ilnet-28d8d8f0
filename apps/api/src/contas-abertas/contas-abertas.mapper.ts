@@ -11,6 +11,7 @@
  * significaria mostrar uma conta sem vencimento, ou pior, sem valor.
  */
 
+import type { Aptidao } from './aptidao-para-pagar';
 import { parseIxcDate, parseIxcDecimal, parseIxcId } from '../ixc/ixc.parse';
 import { lerStatusAuditoria, type StatusAuditoriaIxc } from '../ixc/ixc.financeiro';
 import type { NoBancoNaLista } from './pagamentos-no-banco.service';
@@ -122,6 +123,8 @@ export interface ContaAberta {
    * (título 31646, 31/08/2026), e a conciliação dos dois bancos deixou de fechar.
    */
   contaPagamento: number | null;
+  /** Se já dá para mandar ao banco: o check verde da lista. Ver `aptidaoParaPagar`. */
+  aptidao?: Aptidao;
   /**
    * A conta de despesa do IXC — terreno, veículo, equipamento, energia. É o
    * que responde "com o que a empresa está devendo", e não só "para quem".

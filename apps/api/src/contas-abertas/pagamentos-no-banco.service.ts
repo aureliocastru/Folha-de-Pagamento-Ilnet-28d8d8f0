@@ -38,6 +38,10 @@ export const SITUACOES_EM_ANDAMENTO: SituacaoNoBanco[] = [
   'AGUARDANDO_APROVACAO',
 ];
 
+/** A resposta do envio se perdeu e, dez minutos depois, o banco não conhece o pedido. */
+const NAO_CHEGOU =
+  'O pedido não chegou ao banco. Nenhum dinheiro saiu — dá para mandar de novo.';
+
 /** O que a janela de pagar mostra antes de confirmar. */
 export interface PreviaNoBanco {
   forma: 'BOLETO' | 'PIX';
@@ -59,6 +63,11 @@ export interface NoBancoNaLista {
   /** O banco pagou e o IXC ainda não recebeu a baixa. */
   faltaBaixa: boolean;
   comComprovante: boolean;
+  /**
+   * O banco disse não na hora do envio: nada está andando lá, e a conta não
+   * precisa esperar para voltar à lista.
+   */
+  recusadoNoEnvio: boolean;
   enviadoEm: Date;
 }
 
@@ -309,7 +318,7 @@ export class PagamentosNoBancoService {
           where: { id: p.id },
           data: {
             situacao: 'RECUSADO',
-            erro: 'O pedido não chegou ao banco. Nenhum dinheiro saiu — dá para mandar de novo.',
+            erro: NAO_CHEGOU,
           },
         });
       }
@@ -408,6 +417,7 @@ export class PagamentosNoBancoService {
         erro: p.erro,
         faltaBaixa: p.situacao === 'PAGO' && !p.baixadoEm,
         comComprovante: p.situacao === 'PAGO' && !!p.idNoBanco,
+        recusadoNoEnvio: p.situacao === 'RECUSADO' && !p.idNoBanco && p.erro !== NAO_CHEGOU,
         enviadoEm: p.createdAt,
       });
     }

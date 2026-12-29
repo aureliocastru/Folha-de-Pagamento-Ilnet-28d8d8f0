@@ -136,6 +136,11 @@ export function DetalheDaConta({
             {conta.categoria.nome ??
               (conta.categoria.id ? `conta ${conta.categoria.id}` : '—')}
           </Dado>
+          {conta.aptidao && (
+            <Dado rotulo="Pronta para pagar">
+              {conta.aptidao.apta ? 'Sim' : 'Não'} — {conta.aptidao.motivo}
+            </Dado>
+          )}
           <Dado rotulo="Auditoria">
             {conta.statusAuditoria === 'A'
               ? 'aprovada'

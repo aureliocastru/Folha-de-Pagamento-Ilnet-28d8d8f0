@@ -11,7 +11,7 @@ import { Aviso, CampoDinheiro, Carregando, Janela, Selo } from '../../components
 import { api, mensagemErro } from '../../lib/api';
 import { abrirArquivo } from '../../lib/arquivo';
 import { formatBRL, formatData, formatNumeroBR } from '../../lib/format';
-import type { ContaAberta, NoBancoDaConta } from '../../lib/types';
+import type { ContaAberta, ContasAbertas, NoBancoDaConta } from '../../lib/types';
 import { CampoDeData } from '../../components/CampoDeData';
 import { LerCodigoDoPagamento } from '../../components/LerCodigoDoPagamento';
 import { PixDaGuia } from '../../components/PixDaGuia';
@@ -132,7 +132,8 @@ interface RespostaDoLote {
   pagas: Array<{
     idFnApagar: number;
     aguardandoBanco: boolean;
-    noBanco?: { situacao: string };
+    valorPago: number;
+    noBanco?: Pick<NoBancoDaConta, 'situacao' | 'forma' | 'favorecido'>;
     avisos?: string[];
   }>;
   falhas: Array<{ idFnApagar: number; erro: string }>;
@@ -472,6 +473,29 @@ export function PagarEmMaos({
         avisos: doBanco.flatMap((p) => p.avisos ?? []),
         falhas: r.falhas,
       });
+      // As que foram ao banco saem da lista já, sem esperar a releitura do IXC.
+      const enviadoEm = new Date().toISOString();
+      const mandadas = new Map(doBanco.map((p) => [p.idFnApagar, p]));
+      queryClient.setQueryData<ContasAbertas>(['contas-abertas'], (atual) =>
+        atual && {
+          ...atual,
+          contas: atual.contas.map((c) => {
+            const p = mandadas.get(c.idFnApagar);
+            if (!p?.noBanco) return c;
+            return {
+              ...c,
+              noBanco: {
+                ...p.noBanco,
+                valor: p.valorPago,
+                erro: null,
+                faltaBaixa: p.noBanco.situacao === 'PAGO',
+                comComprovante: false,
+                enviadoEm,
+              },
+            };
+          }),
+        },
+      );
       void queryClient.invalidateQueries({ queryKey: ['contas-abertas'] });
       void queryClient.invalidateQueries({ queryKey: ['pagas-no-mes'] });
       // O "Já pago" guarda a leitura por alguns minutos: a conta paga agora
@@ -523,8 +547,8 @@ export function PagarEmMaos({
             ? 'Nenhum dinheiro saiu e nada foi baixado no IXC. O motivo está abaixo — corrija e tente de novo.'
             : todasNoBanco
               ? banco.data?.pedeAprovacao
-                ? 'Aprove no ModoBank para o dinheiro sair.'
-                : 'O banco está pagando.'
+                ? 'Aprove no ModoBank para o dinheiro sair. Se em 1 hora não for paga, a conta volta para a lista.'
+                : 'O banco está pagando. Se em 1 hora não for paga, a conta volta para a lista.'
               : resultado.aguardandoBanco
                 ? `Estão liberadas no IXC para o ${escolhida?.nome ?? 'banco'} pagar — é lá que o pagamento sai.`
                 : `Saiu de ${escolhida?.nome ?? 'a conta de cada título'}. No IXC as contas constam quitadas; estornar, se precisar, é por lá.`}

@@ -656,7 +656,7 @@ export function boletoPeloCodigo(codigo: string): { linhaDigitavel: string; valo
 }
 
 /** Pesos 2 e 1 da direita para a esquerda, somando os algarismos de cada produto. */
-function modulo10(digitos: string): number {
+export function modulo10(digitos: string): number {
   let soma = 0;
   let peso = 2;
   for (let i = digitos.length - 1; i >= 0; i--) {

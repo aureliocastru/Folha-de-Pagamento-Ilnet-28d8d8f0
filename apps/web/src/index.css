@@ -1014,9 +1014,9 @@
   /*
    * As contas em aberto: cada uma é um cartão solto, com folga entre eles.
    * Coladas por um fio de um pixel, os botões de uma pareciam ser da de baixo
-   * — "fica tudo embolado" (15/10/2026). Sem a caixa de marcar (pagar em lote
-   * é coisa do computador), e no pé só Pagar e Copiar, do mesmo tamanho, com
-   * o lápis de editar pequeno no canto.
+   * — "fica tudo embolado" (15/10/2026). A caixa de marcar abre o cartão, para
+   * pagar várias de uma vez (29/12/2026), e no pé só Pagar e Copiar, do mesmo
+   * tamanho, com o lápis de editar pequeno no canto.
    */
   table.tabela-contas > tbody {
     @apply flex flex-col gap-2.5 bg-fundo p-2.5;
@@ -1024,12 +1024,12 @@
   table.tabela-contas > tbody > tr {
     @apply rounded-xl border border-tinta-200 bg-papel px-3.5 py-3 shadow-sm;
   }
-  table.tabela-contas td[data-papel='controle'],
-  table.tabela-contas > thead > tr > th:has(input[type='checkbox']) {
-    display: none;
+  table.tabela-contas td[data-papel='controle'] {
+    @apply self-start pt-0.5;
   }
-  table.tabela-contas > thead:not(:has(button)) {
-    display: none;
+  /* Com a caixa ao lado, o nome cede para o valor continuar na mesma linha. */
+  table.tabela-contas td[data-papel='titulo'] {
+    @apply basis-1/3;
   }
   table.tabela-contas td[data-papel='acoes'] {
     @apply mt-2 border-t border-tinta-100 pt-2.5;

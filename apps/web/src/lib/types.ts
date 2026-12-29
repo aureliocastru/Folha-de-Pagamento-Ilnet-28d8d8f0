@@ -890,6 +890,8 @@ export interface ContaAberta {
   origem: OrigemNaFolha | null;
   /** Tirada da lista por alguém. Continua devida e somada no resumo. */
   oculta?: boolean;
+  /** Se já dá para mandar ao banco: PIX ou código de barras preenchido e correto. */
+  aptidao?: { apta: boolean; motivo: string };
   /** O último pagamento mandado direto ao ModoBank por este título. */
   noBanco?: NoBancoDaConta;
 }
@@ -904,6 +906,8 @@ export interface NoBancoDaConta {
   /** O banco pagou e a baixa no IXC ainda não saiu. */
   faltaBaixa: boolean;
   comComprovante: boolean;
+  /** O banco disse não na hora do envio: não há nada para esperar. */
+  recusadoNoEnvio?: boolean;
   enviadoEm: string;
 }
 

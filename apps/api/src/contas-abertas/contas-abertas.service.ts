@@ -21,6 +21,8 @@ import {
   type ContaAberta,
   type ResumoContasAbertas,
 } from './contas-abertas.mapper';
+import { lerPixDaGuia } from '../impostos/guias.parse';
+import { aptidaoParaPagar } from './aptidao-para-pagar';
 import { acertosDeConta, type AcertoDeConta } from './conta-pelo-codigo';
 import { acertosDeVencimento, type AcertoDeVencimento } from './vencimento-pelo-codigo';
 
@@ -415,6 +417,7 @@ export class ContasAbertasService {
     await this.marcarOrigemNaFolha(contas);
     await this.marcarOcultas(contas);
     await this.marcarNoBanco(contas);
+    await this.marcarAptidao(contas, brutos);
 
     return {
       contas: ordenarPorUrgencia(contas),
@@ -937,6 +940,50 @@ export class ContasAbertasService {
     } catch (err) {
       this.logger.warn(
         `Pagamentos no banco não lidos: ${err instanceof Error ? err.message : String(err)}`,
+      );
+    }
+  }
+
+  /**
+   * Diz de cada título se já dá para mandar ao banco. Falhar aqui não derruba
+   * a lista: ela só sai sem os checks.
+   */
+  private async marcarAptidao(
+    contas: ContaAberta[],
+    brutos: Array<Record<string, unknown>>,
+  ): Promise<void> {
+    try {
+      const porId = new Map(brutos.map((raw) => [Number(raw.id), raw]));
+      const contaDoBanco = await this.contaDoBanco();
+
+      // A guia que entrou pelos Impostos paga-se pelo QR Pix do PDF dela.
+      const guias = contas
+        .map((c) => c.idFnApagar)
+        .filter((id) => /^\D*8/.test(String(porId.get(id)?.codigo_barras ?? '')));
+      const pixDasGuias = new Map<number, string>();
+      if (guias.length > 0) {
+        const lidas = await this.prisma.guia.findMany({
+          where: { contaPagar: { idFnApagarIxc: { in: guias } } },
+          select: { textoOriginal: true, contaPagar: { select: { idFnApagarIxc: true } } },
+        });
+        for (const g of lidas) {
+          const pix = g.textoOriginal ? lerPixDaGuia(g.textoOriginal) : null;
+          if (pix && g.contaPagar?.idFnApagarIxc) pixDasGuias.set(g.contaPagar.idFnApagarIxc, pix);
+        }
+      }
+
+      for (const conta of contas) {
+        const raw = porId.get(conta.idFnApagar);
+        if (!raw) continue;
+        conta.aptidao = aptidaoParaPagar(
+          raw,
+          contaDoBanco,
+          pixDasGuias.get(conta.idFnApagar) ?? null,
+        );
+      }
+    } catch (err) {
+      this.logger.warn(
+        `Contas prontas para pagar não conferidas: ${err instanceof Error ? err.message : String(err)}`,
       );
     }
   }

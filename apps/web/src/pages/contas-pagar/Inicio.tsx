@@ -10,7 +10,7 @@ import {
   Vazio,
   type Tom,
 } from '../../components/ui';
-import { IconeCheckCirculo, IconeLapis } from '../../components/icones';
+import { IconeAlerta, IconeCheckCirculo, IconeLapis } from '../../components/icones';
 import { api, mensagemErro } from '../../lib/api';
 import { combina, semAcento } from '../../lib/busca';
 import { estaClassificado } from '../../lib/categorias';
@@ -66,11 +66,17 @@ export function Inicio() {
   /** Mostrar só o que ninguém etiquetou ainda — a fila de trabalho. */
   const [soSemCategoria, setSoSemCategoria] = useState(false);
   /**
-   * Trazer para a lista o que o banco está pagando. Fora, por padrão: quem já
-   * pagou e espera o banco não quer a conta na frente — se ele recusar, ela
-   * volta sozinha.
+   * Trazer para a lista o que foi mandado ao banco. Fora, por padrão: quem já
+   * pagou não quer a conta na frente — se em uma hora ela não sair, volta
+   * sozinha (ver `foraPeloBanco`).
    */
   const [verNoBanco, setVerNoBanco] = useState(false);
+  /** O relógio da lista: é ele que traz de volta a conta que passou da hora. */
+  const [agora, setAgora] = useState(() => Date.now());
+  useEffect(() => {
+    const relogio = window.setInterval(() => setAgora(Date.now()), 30_000);
+    return () => window.clearInterval(relogio);
+  }, []);
   /** Título cujos campos crus do IXC estamos olhando. */
   const [detalhando, setDetalhando] = useState<ContaAberta | null>(null);
   const [lancando, setLancando] = useState(false);
@@ -190,32 +196,40 @@ export function Inicio() {
   });
 
   const contas = useMemo(
-    () => filtrar(consulta.data?.contas ?? [], busca, soSemCategoria, verNoBanco),
-    [consulta.data, busca, soSemCategoria, verNoBanco],
+    () => filtrar(consulta.data?.contas ?? [], busca, soSemCategoria, verNoBanco, agora),
+    [consulta.data, busca, soSemCategoria, verNoBanco, agora],
   );
 
   /*
-   * As que o banco está pagando e que a lista esconde. Não deixam de ser
-   * acompanhadas: o `esperandoBanco` acima continua perguntando por elas, e é
-   * a resposta do banco que as traz de volta (recusou) ou as tira de vez (pagou).
+   * As que foram ao banco e que a lista esconde. Não deixam de ser
+   * acompanhadas: o `esperandoBanco` acima continua perguntando por elas, e a
+   * paga sai de vez assim que a baixa entra.
    */
   const noBancoPagando = (consulta.data?.contas ?? []).filter(
-    (c) => !c.oculta && pagandoNoBanco(c),
+    (c) => !c.oculta && foraPeloBanco(c, agora),
   );
+  const paraAprovar = noBancoPagando.filter(
+    (c) => c.noBanco?.situacao === 'AGUARDANDO_APROVACAO',
+  ).length;
+  const recusadasPeloBanco = noBancoPagando.filter(
+    (c) => c.noBanco?.situacao === 'RECUSADO',
+  ).length;
 
   // Uma conta marcada que o banco passou a pagar sai da lista: sai da marcação
   // também, para o Pagar e o Excluir da barra não alcançarem o que não se vê.
   useEffect(() => {
     if (verNoBanco) return;
     const andando = new Set(
-      (consulta.data?.contas ?? []).filter(pagandoNoBanco).map((c) => c.idFnApagar),
+      (consulta.data?.contas ?? [])
+        .filter((c) => foraPeloBanco(c, agora))
+        .map((c) => c.idFnApagar),
     );
     if (andando.size === 0) return;
     setMarcados((atuais) => {
       const resto = [...atuais].filter((id) => !andando.has(id));
       return resto.length === atuais.size ? atuais : new Set(resto);
     });
-  }, [consulta.data, verNoBanco]);
+  }, [consulta.data, verNoBanco, agora]);
 
   /**
    * Etiqueta tudo que está marcado de uma vez. A lista inteira é recarregada
@@ -358,10 +372,13 @@ export function Inicio() {
   }
 
   const semCategoria = (consulta.data?.contas ?? []).filter(
-    (c) => !c.oculta && (verNoBanco || !pagandoNoBanco(c)) && !estaClassificado(c),
+    (c) => !c.oculta && (verNoBanco || !foraPeloBanco(c, agora)) && !estaClassificado(c),
   ).length;
 
-  /** O aviso de que o banco está pagando contas que a lista esconde — e o botão de vê-las. */
+  /**
+   * O aviso de que há contas no banco que a lista esconde — e o botão de vê-las.
+   * Diz as que esperam aprovação e as recusadas: escondidas, só aqui se sabe delas.
+   */
   const botaoNoBanco =
     noBancoPagando.length > 0 ? (
       <button
@@ -369,16 +386,20 @@ export function Inicio() {
         aria-pressed={verNoBanco}
         title={
           verNoBanco
-            ? 'Esconder de novo as contas que o banco está pagando'
-            : 'Mostrar as contas que o banco está pagando'
+            ? 'Esconder de novo as contas mandadas ao banco'
+            : 'Mostrar as contas mandadas ao banco. A que não for paga em 1 hora volta sozinha para a lista'
         }
         className="btn btn-neutro btn-p max-w-full whitespace-normal text-left normal-case tracking-normal"
       >
         {verNoBanco
           ? `Esconder as ${noBancoPagando.length} no banco`
-          : `${noBancoPagando.length} pagando no banco · ${formatBRL(
+          : `${noBancoPagando.length} no banco · ${formatBRL(
               noBancoPagando.reduce((s, c) => s + c.valorAberto, 0),
-            )}`}
+            )}${paraAprovar ? ` · ${paraAprovar} para aprovar` : ''}${
+              recusadasPeloBanco
+                ? ` · ${recusadasPeloBanco} ${recusadasPeloBanco === 1 ? 'recusada' : 'recusadas'}`
+                : ''
+            }`}
       </button>
     ) : null;
 
@@ -539,7 +560,7 @@ export function Inicio() {
               )}
             </div>
             <SeletorDeCategoria
-              className="campo w-auto min-w-[10rem] flex-1 text-sm md:w-44 md:flex-none"
+              className="campo w-auto min-w-[10rem] flex-1 text-sm max-md:hidden md:w-44 md:flex-none"
               categorias={categorias.data}
               value={categoriaLote}
               vazio="Escolha a categoria…"
@@ -555,12 +576,14 @@ export function Inicio() {
                 )
               }
               disabled={!categoriaLote || classificarLote.isPending}
-              className="btn btn-primario btn-p"
+              className="btn btn-primario btn-p max-md:hidden"
             >
               {classificarLote.isPending
                 ? 'Aplicando…'
                 : `Aplicar a ${marcados.size}`}
             </button>
+            {/* No celular a barra é para pagar: a categoria e o Excluir em lote
+                ficam no computador. */}
             {/* Pagar o que está marcado, tudo numa janela só: quem separa dez
                 contas para pagar em dinheiro não quer dez confirmações. */}
             <button
@@ -571,7 +594,7 @@ export function Inicio() {
                   ),
                 )
               }
-              className="btn btn-pagar btn-p"
+              className="btn btn-pagar btn-p max-md:min-h-[40px] max-md:flex-1"
             >
               Pagar
             </button>
@@ -592,7 +615,7 @@ export function Inicio() {
                 }
               }}
               disabled={excluirLote.isPending}
-              className="btn btn-p border border-white/15 text-rose-200 hover:bg-rose-500/20"
+              className="btn btn-p border border-white/15 text-rose-200 hover:bg-rose-500/20 max-md:hidden"
             >
               {excluirLote.isPending ? 'Apagando…' : 'Excluir'}
             </button>
@@ -683,7 +706,7 @@ export function Inicio() {
               : ocultas.length
                 ? 'As contas que sobraram estão ocultas.'
                 : noBancoPagando.length
-                  ? 'As contas que sobraram estão sendo pagas pelo banco.'
+                  ? 'As contas que sobraram foram mandadas ao banco.'
                   : 'Não há conta em aberto no IXC neste momento.'}
             {(botaoOcultas || botaoNoBanco) && (
               <div className="mt-3 flex flex-wrap justify-center gap-2">
@@ -841,13 +864,16 @@ function Linha({
       {/* O clique aqui morre no checkbox: marcar para classificar em lote e
           abrir a ficha do débito são dois gestos diferentes na mesma linha. */}
       <td className="td" onClick={(e) => e.stopPropagation()}>
-        <input
-          type="checkbox"
-          checked={marcado}
-          onChange={onMarcar}
-          aria-label={`Marcar o título ${conta.idFnApagar} de ${conta.fornecedor.nome}`}
-          className="h-4 w-4 cursor-pointer accent-brand-600"
-        />
+        {/* No celular o alvo do dedo é maior que o quadradinho. */}
+        <label className="block cursor-pointer max-md:-m-2.5 max-md:p-2.5">
+          <input
+            type="checkbox"
+            checked={marcado}
+            onChange={onMarcar}
+            aria-label={`Marcar o título ${conta.idFnApagar} de ${conta.fornecedor.nome}`}
+            className="block h-4 w-4 cursor-pointer accent-brand-600 max-md:h-5 max-md:w-5"
+          />
+        </label>
       </td>
       {/* A barra da cor fica só no computador: no celular quem leva a cor é
           o cartão inteiro. Lá a data e o selo dividem a linha. */}
@@ -913,7 +939,8 @@ function Linha({
         )}
         {/* No celular o prazo mora aqui, embaixo do valor: a coluna do
             vencimento some lá. */}
-        <div className="mt-1 md:hidden">
+        <div className="mt-1 flex items-center justify-end gap-1.5 md:hidden">
+          <SeloDeApta conta={conta} />
           <PrazoNoCelular conta={conta} />
         </div>
       </td>
@@ -924,22 +951,12 @@ function Linha({
         onClick={(e) => e.stopPropagation()}
       >
         {/*
-          O "aprovada" escrito empurrava o Pagar para a esquerda só nas linhas
-          aprovadas, e a coluna de botões ficava torta. Virou um check pequeno
-          num lugar de largura fixa — vazio quando a conta não foi aprovada —,
-          e os três botões caem sempre no mesmo lugar, linha após linha.
+          O check num lugar de largura fixa: os botões caem sempre no mesmo
+          lugar, linha após linha. No celular ele mora embaixo do valor.
         */}
         <div className="flex items-center justify-end gap-1.5">
           <span className="flex w-5 justify-center max-md:hidden">
-            {conta.statusAuditoria === 'A' && (
-              <span
-                title="Aprovada na auditoria do IXC"
-                aria-label="Aprovada na auditoria do IXC"
-                role="img"
-              >
-                <IconeCheckCirculo className="h-4 w-4 text-emerald-500 dark:text-emerald-400" />
-              </span>
-            )}
+            <SeloDeApta conta={conta} />
           </span>
           {/* Um botão só: a conta escolhida na janela é que decide se o IXC
               recebe a aprovação e a baixa, ou só a aprovação (ModoBank). */}
@@ -979,6 +996,28 @@ function Linha({
         </div>
       </td>
     </tr>
+  );
+}
+
+/**
+ * O check verde: a conta tem o PIX ou o código de barras certo, é só mandar ao
+ * banco. Sem ele, o triângulo diz (parando o mouse, ou abrindo a conta) o que
+ * falta. A que já foi ao banco não leva nenhum dos dois: quem fala é o selo.
+ */
+function SeloDeApta({ conta }: { conta: ContaAberta }) {
+  if (!conta.aptidao || (conta.noBanco && conta.noBanco.situacao !== 'RECUSADO')) return null;
+  const { apta, motivo } = conta.aptidao;
+  const Icone = apta ? IconeCheckCirculo : IconeAlerta;
+  return (
+    <span title={motivo} aria-label={motivo} role="img">
+      <Icone
+        className={`h-4 w-4 ${
+          apta
+            ? 'text-emerald-500 dark:text-emerald-400'
+            : 'text-amber-500 dark:text-amber-400'
+        }`}
+      />
+    </span>
   );
 }
 
@@ -1157,15 +1196,21 @@ function CopiarMeioDePagamento({ conta }: { conta: ContaAberta }) {
  * Tira os acentos para comparar. Quem procura "aurelio" quer achar "Marco
  * Aurélio Castro" — e não achou, uma vez, concluindo que a conta nem existia.
  */
+/** Quanto a conta mandada ao banco fica fora da lista, esperando ser paga. */
+const ESPERA_DO_BANCO_MS = 60 * 60_000;
+
 /**
- * O banco está pagando: o pagamento foi mandado e ele ainda não terminou. Quem
- * já pagou só espera, então a conta não pede mais nada da lista. Recusado volta
- * (e mostra o motivo); esperando aprovação continua, porque aprovar é com a
- * pessoa; pago sai de vez, com a baixa.
+ * Mandada ao banco há menos de uma hora: fora da lista, esteja como estiver lá
+ * — esperando aprovação, processando, paga sem a baixa ainda. O pagamento às
+ * vezes demora e depois sai sozinho, e a conta voltando antes ficava no meio
+ * das que não foram pagas (pedido do dono, 29/12/2026). A paga sai de vez com a
+ * baixa; a que passou da hora volta, com o selo dizendo onde parou.
+ *
+ * Só a recusada na hora do envio não espera: ela nem chegou a andar.
  */
-function pagandoNoBanco(c: ContaAberta): boolean {
-  const s = c.noBanco?.situacao;
-  return s === 'ENVIANDO' || s === 'NO_BANCO';
+function foraPeloBanco(c: ContaAberta, agora: number): boolean {
+  if (!c.noBanco || c.noBanco.recusadoNoEnvio) return false;
+  return agora - new Date(c.noBanco.enviadoEm).getTime() < ESPERA_DO_BANCO_MS;
 }
 
 function filtrar(
@@ -1173,12 +1218,13 @@ function filtrar(
   busca: string,
   soSemCategoria: boolean,
   verNoBanco: boolean,
+  agora: number,
 ): ContaAberta[] {
   const termo = semAcento(busca.trim());
 
   return contas.filter((c) => {
     if (c.oculta) return false;
-    if (!verNoBanco && pagandoNoBanco(c)) return false;
+    if (!verNoBanco && foraPeloBanco(c, agora)) return false;
     if (soSemCategoria && estaClassificado(c)) return false;
     if (!termo) return true;
 
