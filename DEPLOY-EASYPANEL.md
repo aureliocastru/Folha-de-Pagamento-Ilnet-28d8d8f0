@@ -125,8 +125,11 @@ CORS quase não é exercitado, mas mantenha correto por segurança.
 
 ## Fluxo de atualização
 
-A cada `git push` na branch configurada, use **Deploy** no EasyPanel (ou ative o
-auto-deploy). A API aplica migrações pendentes automaticamente no start.
+Todo `git push` na `main` publica sozinho: `.github/workflows/publicar.yml` roda
+testes, lint e build e, se passarem, dispara o EasyPanel só para o que mudou (API,
+site ou os dois). Se algo falhar, nada vai para o ar. Os endereços de disparo ficam
+nos segredos `EASYPANEL_DEPLOY_API` e `EASYPANEL_DEPLOY_FRONT` do GitHub. A API
+aplica migrações pendentes automaticamente no start.
 
 ## Checklist de segurança
 

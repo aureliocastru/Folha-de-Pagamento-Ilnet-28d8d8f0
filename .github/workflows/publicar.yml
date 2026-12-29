@@ -1,0 +1,99 @@
+# Publicação automática: tudo que chega na main passa pelos testes e, se passar,
+# vai para o ar no EasyPanel. Falhou alguma coisa, nada é publicado.
+#
+# Precisa de dois segredos no repositório (Settings > Secrets > Actions), com o
+# endereço de "Deployment Trigger" de cada serviço no EasyPanel:
+#   EASYPANEL_DEPLOY_API    serviço da API
+#   EASYPANEL_DEPLOY_FRONT  serviço do site
+name: Publicar
+
+on:
+  push:
+    branches: [main]
+  # Botão "Run workflow": publica os dois serviços, tenha mudado algo ou não.
+  workflow_dispatch:
+
+permissions:
+  contents: read
+  actions: read
+
+# Uma publicação por vez, para duas mudanças seguidas não se atropelarem.
+concurrency:
+  group: publicar
+  cancel-in-progress: false
+
+jobs:
+  conferir:
+    name: Conferir (${{ matrix.nome }})
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    strategy:
+      matrix:
+        include:
+          - nome: testes
+            comando: npm test
+          - nome: lint
+            comando: npm run lint
+          - nome: build
+            comando: npm run build
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+      - run: npm ci
+      - run: npm run db:generate
+      - run: ${{ matrix.comando }}
+
+  publicar:
+    name: Publicar no EasyPanel
+    needs: conferir
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+
+      # Compara com a última publicação que deu certo, e não com o commit
+      # anterior: se a de ontem falhou, a mudança dela entra nesta.
+      - name: Ver o que mudou
+        id: mudou
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          base=$(gh api "repos/$GITHUB_REPOSITORY/actions/workflows/publicar.yml/runs?branch=main&status=success&per_page=1" --jq '.workflow_runs[0].head_sha // ""')
+          api=false; front=false
+          if [ "$GITHUB_EVENT_NAME" = workflow_dispatch ] || [ -z "$base" ] || ! git cat-file -e "$base^{commit}" 2>/dev/null; then
+            api=true; front=true
+          else
+            arquivos=$(git diff --name-only "$base" HEAD)
+            if grep -qE '^(apps/api/|package(-lock)?\.json$)' <<<"$arquivos"; then api=true; fi
+            if grep -qE '^(apps/web/|package(-lock)?\.json$)' <<<"$arquivos"; then front=true; fi
+          fi
+          echo "api=$api" >> "$GITHUB_OUTPUT"
+          echo "front=$front" >> "$GITHUB_OUTPUT"
+          echo "API: $api | Site: $front" >> "$GITHUB_STEP_SUMMARY"
+
+      - name: Publicar a API
+        if: steps.mudou.outputs.api == 'true'
+        env:
+          ENDERECO: ${{ secrets.EASYPANEL_DEPLOY_API }}
+        run: |
+          [ -n "$ENDERECO" ] || { echo "::error::Falta o segredo EASYPANEL_DEPLOY_API"; exit 1; }
+          curl -fsS -o /dev/null --max-time 60 -X POST "$ENDERECO"
+
+      # O build da API leva uns 7 minutos. O site espera, para a tela nova não
+      # abrir pedindo à API uma rota que ainda não subiu.
+      - name: Esperar a API subir
+        if: steps.mudou.outputs.api == 'true' && steps.mudou.outputs.front == 'true'
+        run: sleep 480
+
+      - name: Publicar o site
+        if: steps.mudou.outputs.front == 'true'
+        env:
+          ENDERECO: ${{ secrets.EASYPANEL_DEPLOY_FRONT }}
+        run: |
+          [ -n "$ENDERECO" ] || { echo "::error::Falta o segredo EASYPANEL_DEPLOY_FRONT"; exit 1; }
+          curl -fsS -o /dev/null --max-time 60 -X POST "$ENDERECO"
