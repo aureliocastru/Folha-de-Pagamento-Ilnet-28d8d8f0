@@ -203,6 +203,7 @@ export function SaidaDoProduto({
 
             <button
               type="button"
+              data-passo-acao
               onClick={() => {
                 setFeito(null);
                 darSaida.mutate();

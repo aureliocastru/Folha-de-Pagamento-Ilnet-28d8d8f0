@@ -213,6 +213,34 @@ function faltaNoPasso(p: PedacosDoPasso): string | null {
   return vazio ? `Preencha ${rotuloDoPasso(p).toLowerCase()} para continuar.` : null;
 }
 
+/**
+ * O começo do passo fica à vista — e, se já está, a tela não se mexe.
+ *
+ * Alinhava o formulário com o alto da tela a cada "Continuar", mesmo quando
+ * ele já aparecia inteiro: a página andava sozinha a cada passo, e o título ia
+ * parar atrás do cabeçalho grudado (pedido do dono, 30/12/2026). Agora só rola
+ * quando o começo ficou escondido acima, e só o que falta para ele aparecer.
+ */
+function mostrarOComeco(caixa: HTMLElement): void {
+  const folga = 12;
+  let area = caixa.parentElement;
+  while (area && !/(auto|scroll)/.test(getComputedStyle(area).overflowY)) area = area.parentElement;
+  // Numa janela, quem rola é o miolo dela; fora, a página, abaixo do cabeçalho.
+  const naJanela = area && area !== document.body && area !== document.documentElement ? area : null;
+  const alto = naJanela
+    ? naJanela.getBoundingClientRect().top
+    : Math.max(
+        0,
+        ...[...document.querySelectorAll('header')]
+          .filter((h) => getComputedStyle(h).position === 'sticky')
+          .map((h) => h.getBoundingClientRect().bottom),
+      );
+  const falta = alto + folga - caixa.getBoundingClientRect().top;
+  // Encostado no alto da área já está à vista: a folga só entra quando se rola.
+  if (falta <= folga) return;
+  (naJanela ?? window).scrollBy({ top: -falta });
+}
+
 function EmPassos({ children }: { children: ReactNode }) {
   const caixa = useRef<HTMLDivElement>(null);
   const [posicao, setPosicao] = useState(0);
@@ -294,10 +322,10 @@ function EmPassos({ children }: { children: ReactNode }) {
 
   function ir(para: number) {
     setPosicao(para);
-    // O passo novo começa no alto da janela, e não onde o anterior terminou.
-    requestAnimationFrame(() =>
-      caixa.current?.scrollIntoView({ block: 'start', behavior: 'smooth' }),
-    );
+    // Depois de o passo novo se desenhar, que é quando a altura muda.
+    requestAnimationFrame(() => {
+      if (caixa.current) mostrarOComeco(caixa.current);
+    });
   }
 
   const atual = naRevisao ? null : passos[onde];

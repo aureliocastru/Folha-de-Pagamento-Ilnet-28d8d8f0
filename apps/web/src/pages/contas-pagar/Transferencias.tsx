@@ -305,7 +305,7 @@ function Transferir() {
           </div>
         </div>
 
-        <div className="mt-4 flex flex-wrap items-center gap-3">
+        <div className="mt-4 flex flex-wrap items-center gap-3" data-passo-acao>
           <button
             type="button"
             onClick={() => transferir.mutate()}
